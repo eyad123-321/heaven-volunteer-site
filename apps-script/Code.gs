@@ -1,38 +1,74 @@
 /**
  * HEAVEN Volunteer - Google Apps Script backend
- * 
+ *
  * Setup:
- * 1. Create a Google Sheet, open Extensions > Apps Script.
+ * 1. Create/open a Google Apps Script project (standalone or from a Sheet).
  * 2. Paste this file as Code.gs and add appsscript.json (Project Settings > Show manifest).
  * 3. Set Script Properties (Project Settings > Script properties):
- *    - ADMIN_PASSWORD  = your admin password
+ *    - ADMIN_PASSWORD        = your admin password
  *    - ADMIN_WHATSAPP_NUMBER = 201223572301
- *    - ADMIN_EMAIL = eyad.mostafa.marzok@gmail.com
- * 4. Run setup() once to create the Applications sheet.
+ *    - ADMIN_EMAIL           = eyad.mostafa.marzok@gmail.com
+ *    - SHEET_ID              = (optional) Google Sheet ID. If omitted, setup() creates/uses a sheet automatically.
+ * 4. Run setup() once and approve permissions.
  * 5. Deploy > New deployment > Web app
  *    - Execute as: Me
  *    - Who has access: Anyone
- * 6. Copy the Web app URL into public/config.js and docs/config.js as API_URL.
+ * 6. Copy the /exec URL into public/config.js and docs/config.js as HEAVEN_API_URL.
  */
 
 const SHEET_NAME = 'Applications';
 const HEADERS = ['id','name','number','age','email','experience','experienceDetails','more','status','submittedAt','updatedAt','acceptedAt','rejectedAt','acceptanceEmailSentAt','acceptanceEmailError'];
 
+function getSpreadsheet_() {
+  const props = PropertiesService.getScriptProperties();
+  const sheetId = clean_(props.getProperty('SHEET_ID') || '');
+  if (sheetId) {
+    try {
+      return SpreadsheetApp.openById(sheetId);
+    } catch (err) {
+      throw new Error('Invalid SHEET_ID script property. Fix it or remove it and run setup().');
+    }
+  }
+
+  const active = SpreadsheetApp.getActiveSpreadsheet();
+  if (active) {
+    props.setProperty('SHEET_ID', active.getId());
+    return active;
+  }
+
+  const created = SpreadsheetApp.create('HEAVEN Applications');
+  props.setProperty('SHEET_ID', created.getId());
+  return created;
+}
+
 function setup() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getSpreadsheet_();
   let sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(HEADERS);
     sheet.setFrozenRows(1);
+  } else {
+    const current = sheet.getRange(1, 1, 1, HEADERS.length).getValues()[0];
+    const same = HEADERS.every((h, i) => String(current[i] || '') === h);
+    if (!same && sheet.getLastRow() === 0) sheet.appendRow(HEADERS);
   }
-  return 'OK';
+  PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId());
+  return 'OK. Sheet URL: ' + ss.getUrl();
 }
 
 function getSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(SHEET_NAME);
-  if (!sheet) throw new Error('Sheet not found. Run setup() first.');
+  const ss = getSpreadsheet_();
+  let sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+    sheet.appendRow(HEADERS);
+    sheet.setFrozenRows(1);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(HEADERS);
+    sheet.setFrozenRows(1);
+  }
   return sheet;
 }
 
@@ -55,7 +91,6 @@ function parseBody_(e) {
   try {
     if (e && e.postData && e.postData.contents) return JSON.parse(e.postData.contents);
   } catch (_) {}
-  // fallback for form-encoded
   const p = (e && e.parameter) || {};
   if (p.payload) { try { return JSON.parse(p.payload); } catch (_) {} }
   return p;
@@ -82,7 +117,7 @@ function validate_(body) {
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Invalid email.';
   if (!['yes', 'no'].includes(experience)) errors.experience = 'Experience is required.';
   if (experience === 'yes' && !experienceDetails) errors.experienceDetails = 'Experience details required.';
-  return { ok: Object.keys(errors).length === 0, errors, data: { name, number, age, email, experience, experienceDetails, more } };
+  return { ok: Object.keys(errors).length === 0, errors, data: { name, number, age, email, experience, experienceDetails: experience === 'yes' ? experienceDetails : '', more } };
 }
 
 function rowsToObjects_(values) {
@@ -98,7 +133,7 @@ function rowsToObjects_(values) {
 function findRowIndexById_(sheet, id) {
   const values = sheet.getDataRange().getValues();
   for (let i = 1; i < values.length; i++) {
-    if (String(values[i][0]) === String(id)) return i + 1; // 1-based sheet row
+    if (String(values[i][0]) === String(id)) return i + 1;
   }
   return -1;
 }
@@ -140,7 +175,7 @@ function sendAcceptanceEmail_(app) {
   const subject = 'Welcome to HEAVEN - You are accepted!';
   const body = `Hi ${app.name},\n\nWe are so happy that you were willing to help us, and we are excited to tell you that we accepted you as a part of our HEAVEN family.\n\nWe will contact you on your number (${app.number}) as soon as you see this message to tell you more details.\n\nThank you for your kind heart and for wanting to make people smile.\n\nWith love,\nHEAVEN Team`;
   const html = `<div style="font-family:Arial,sans-serif;line-height:1.7;color:#18324a;max-width:640px;margin:0 auto;padding:24px">
-    <h2 style="color:#1f7fb0;margin-bottom:8px">Welcome to HEAVEN ✨</h2>
+    <h2 style="color:#2E7259;margin-bottom:8px">Welcome to HEAVEN</h2>
     <p>Hi ${escapeHtml_(app.name)},</p>
     <p>We are so happy that you were willing to help us, and we are excited to tell you that we accepted you as a part of our <strong>HEAVEN family</strong>.</p>
     <p>We will contact you on your number <strong>${escapeHtml_(app.number)}</strong> as soon as you see this message to tell you more details.</p>
@@ -252,7 +287,7 @@ function doPost(e) {
     if (action === 'submit') return handleSubmit_(body);
     if (action === 'setStatus') return handleSetStatus_(body);
     if (action === 'resendEmail') return handleResendEmail_(body);
-    if (action === 'list') return handleList_(body); // allow POST for admin
+    if (action === 'list') return handleList_(body);
     return json_({ ok: false, error: 'Unknown action' });
   } catch (err) {
     return json_({ ok: false, error: err.message || String(err) });
