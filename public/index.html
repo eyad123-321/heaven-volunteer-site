@@ -4,512 +4,368 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="HEAVEN is a volunteer team bringing joy, hope, and unforgettable days to hospitals, ill people, and children. Join us and make someone smile.">
-  <meta name="theme-color" content="#FFF8F3">
-  <title>HEAVEN | Bringing Joy, Hope & Smiles</title>
+  <meta name="theme-color" content="#F6F7F2">
+  <title>HEAVEN | Volunteers Bringing Hope & Smiles</title>
   <link rel="icon" href="assets/logo.jpg" type="image/jpeg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
-
   <div class="ambient" aria-hidden="true">
-    <div class="orb orb-a"></div>
-    <div class="orb orb-b"></div>
-    <div class="orb orb-c"></div>
-    <div class="grain"></div>
+    <div class="ambient-glow glow-a"></div>
+    <div class="ambient-glow glow-b"></div>
+    <div class="ambient-grid"></div>
   </div>
 
   <header class="site-header" id="site-header">
     <a class="brand" href="#home" aria-label="HEAVEN home">
-      <span class="brand-mark"><img src="assets/logo.jpg" alt="" class="brand-logo"></span>
-      <span class="brand-wordmark">HEAVEN</span>
+      <img src="assets/logo.jpg" alt="HEAVEN logo" class="brand-logo">
+      <span class="brand-name">HEAVEN</span>
     </a>
     <button class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
-      <span></span><span></span>
+      <span></span><span></span><span></span>
     </button>
     <nav class="site-nav" id="site-nav">
       <a href="#about">About</a>
       <a href="#impact">Impact</a>
       <a href="#team">Team</a>
       <a href="#journey">Journey</a>
-      <a href="#join" class="nav-cta">Join the Family</a>
+      <a href="#join" class="nav-cta">Join HEAVEN</a>
     </nav>
   </header>
 
   <main>
-    <section class="hero" id="home">
-      <div class="hero-inner">
+    <section class="hero section-pad" id="home">
+      <div class="container hero-grid">
         <div class="hero-copy reveal">
-          <p class="eyebrow"><span class="eyebrow-line"></span>Volunteer team with heart</p>
+          <p class="eyebrow">Volunteers with heart</p>
           <h1 class="hero-title">
-            <span class="hero-line">Turning hard days</span>
-            <span class="hero-line">into <em class="hero-em">unforgettable</em></span>
-            <span class="hero-line">moments of joy.</span>
+            Bringing light,<br>
+            <span class="accent">laughter,</span> and hope<br>
+            where it matters most.
           </h1>
           <p class="hero-lead">
             HEAVEN is a volunteer family that visits hospitals, spends time with ill people and children,
-            and creates days filled with laughter, warmth, and hope. We show up with kindness — and we
-            invite you to do the same.
+            and creates unforgettable days filled with warmth, care, and genuine joy.
           </p>
           <div class="hero-actions">
-            <a href="#join" class="btn btn-primary">
-              <span>Become a Volunteer</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </a>
-            <a href="#about" class="btn btn-outline">See Our Story</a>
+            <a href="#join" class="btn btn-primary">Become a Volunteer</a>
+            <a href="#about" class="btn btn-secondary">Discover HEAVEN</a>
           </div>
-          <div class="hero-proof">
-            <div class="proof-people" aria-hidden="true">
-              <span class="pp">❤</span><span class="pp">✨</span><span class="pp">🤝</span>
-            </div>
-            <div class="proof-text">
-              <strong>Made for people, by people.</strong>
-              <span>Every volunteer brings a new kind of light.</span>
-            </div>
+          <div class="hero-metrics">
+            <div class="metric"><strong>Care</strong><span>Human connection first</span></div>
+            <div class="metric"><strong>Joy</strong><span>Moments they remember</span></div>
+            <div class="metric"><strong>Family</strong><span>Everyone can help</span></div>
           </div>
         </div>
 
         <div class="hero-visual reveal delay-1">
-          <div class="visual-wrap">
-            <div class="visual-ring ring-1"></div>
-            <div class="visual-ring ring-2"></div>
-            <div class="visual-blob"></div>
-            <figure class="visual-card">
-              <img src="assets/logo.jpg" alt="HEAVEN logo" class="visual-logo">
-            </figure>
-            <div class="float-card fc-a">
-              <span class="fc-icon">🎈</span>
-              <div><strong>Joyful Visits</strong><span>Creating happy memories</span></div>
+          <div class="hero-card">
+            <div class="hero-card-main">
+              <img src="assets/logo.jpg" alt="HEAVEN team logo" class="hero-logo">
             </div>
-            <div class="float-card fc-b">
-              <span class="fc-icon">🏥</span>
-              <div><strong>Hospital Care</strong><span>Showing up with love</span></div>
+            <div class="floating-chip chip-a">
+              <span class="chip-icon">🌿</span>
+              <div><strong>Kind Presence</strong><span>We show up with care</span></div>
             </div>
-            <div class="float-card fc-c">
-              <span class="fc-icon">🌟</span>
-              <div><strong>Real Impact</strong><span>One smile at a time</span></div>
+            <div class="floating-chip chip-b">
+              <span class="chip-icon">🎈</span>
+              <div><strong>Joyful Days</strong><span>Fun, laughter, memories</span></div>
+            </div>
+            <div class="floating-chip chip-c">
+              <span class="chip-icon">🤝</span>
+              <div><strong>Open Family</strong><span>New volunteers welcome</span></div>
             </div>
           </div>
         </div>
       </div>
-      <div class="hero-scroll" aria-hidden="true">
-        <span>Scroll to explore</span>
-        <div class="scroll-track"><div class="scroll-dot"></div></div>
-      </div>
     </section>
 
-    <section class="marquee-strip" aria-label="HEAVEN values">
-      <div class="marquee-track">
-        <div class="marquee-content">
-          <span>Kindness</span><span class="marquee-star">✦</span>
-          <span>Hope</span><span class="marquee-star">✦</span>
-          <span>Joy</span><span class="marquee-star">✦</span>
-          <span>Volunteering</span><span class="marquee-star">✦</span>
-          <span>Family</span><span class="marquee-star">✦</span>
-          <span>Smiles</span><span class="marquee-star">✦</span>
-          <span>Kindness</span><span class="marquee-star">✦</span>
-          <span>Hope</span><span class="marquee-star">✦</span>
-          <span>Joy</span><span class="marquee-star">✦</span>
-          <span>Volunteering</span><span class="marquee-star">✦</span>
-          <span>Family</span><span class="marquee-star">✦</span>
-          <span>Smiles</span><span class="marquee-star">✦</span>
-        </div>
+    <section class="banner-strip" aria-hidden="true">
+      <div class="banner-track">
+        <span>Hope</span><span class="dot">•</span><span>Kindness</span><span class="dot">•</span><span>Smiles</span><span class="dot">•</span><span>Community</span><span class="dot">•</span><span>Care</span><span class="dot">•</span><span>HEAVEN</span><span class="dot">•</span>
+        <span>Hope</span><span class="dot">•</span><span>Kindness</span><span class="dot">•</span><span>Smiles</span><span class="dot">•</span><span>Community</span><span class="dot">•</span><span>Care</span><span class="dot">•</span><span>HEAVEN</span><span class="dot">•</span>
       </div>
     </section>
-    <section class="section about" id="about">
+    <section class="section-pad" id="about">
       <div class="container split">
-        <div class="about-media reveal">
-          <div class="media-stack">
-            <div class="media-main">
-              <img src="assets/logo.jpg" alt="HEAVEN spirit" loading="lazy">
-              <div class="media-overlay">
-                <span class="pill">Our Why</span>
-                <p>Bringing light where it's needed most.</p>
-              </div>
-            </div>
-            <div class="media-float mf-1">
-              <span class="mf-emoji">💛</span>
-              <div><strong>Warm Presence</strong><span>We show up with care</span></div>
-            </div>
-            <div class="media-float mf-2">
-              <span class="mf-emoji">🎨</span>
-              <div><strong>Creative Fun</strong><span>Games, art & laughter</span></div>
-            </div>
+        <div class="media-panel reveal">
+          <div class="media-frame">
+            <img src="assets/logo.jpg" alt="HEAVEN volunteers spirit" loading="lazy">
+          </div>
+          <div class="media-note">
+            <span class="note-tag">Our purpose</span>
+            <p>We believe small acts of kindness can change someone's whole day.</p>
           </div>
         </div>
-
-        <div class="about-copy reveal delay-1">
-          <p class="eyebrow"><span class="eyebrow-line"></span>Who we are</p>
-          <h2 class="section-title">A volunteer family built on <span class="text-accent">kindness.</span></h2>
+        <div class="copy-panel reveal delay-1">
+          <p class="eyebrow">Who we are</p>
+          <h2 class="section-title">A team that turns compassion into <span class="accent">real moments.</span></h2>
           <p class="section-lead">
-            HEAVEN is more than a team — it's a movement of people who believe that happiness can be given.
-            We visit hospitals, sit with ill people and children, and turn ordinary moments into memories they
-            can hold onto.
+            HEAVEN is a volunteer team dedicated to bringing happiness and comfort to hospitals, ill people, and children.
+            We don't just visit — we listen, play, laugh, and make people feel seen.
           </p>
-          <p class="body-copy">
-            Healing isn't only medical. Sometimes it's a game, a conversation, a laugh, or simply knowing
-            someone cares. That's why we bring our time, energy, and hearts. And we're growing — we want
-            more people to join us and help spread this feeling everywhere.
+          <p class="body-text">
+            Healing can be emotional too. A warm conversation, a fun activity, or a shared smile can mean everything.
+            That's why we keep showing up, and why we want more people to join us. No matter your background, if you have
+            a kind heart, there's a place for you at HEAVEN.
           </p>
-          <div class="check-list">
-            <div class="check-item"><span class="check-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>We bring joy and comfort to hospitals and care spaces.</span></div>
-            <div class="check-item"><span class="check-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>We create fun, unforgettable days for children and ill people.</span></div>
-            <div class="check-item"><span class="check-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>We welcome every kind heart — experience is welcome, not required.</span></div>
+          <div class="feature-list">
+            <div class="feature-item"><span class="feature-check" aria-hidden="true">✓</span><div><strong>Hospital visits</strong><p>We spend meaningful time with patients and bring positive energy.</p></div></div>
+            <div class="feature-item"><span class="feature-check" aria-hidden="true">✓</span><div><strong>Children's joy</strong><p>Games, activities, and laughter that create unforgettable memories.</p></div></div>
+            <div class="feature-item"><span class="feature-check" aria-hidden="true">✓</span><div><strong>Growing family</strong><p>We welcome new volunteers who want to make a difference.</p></div></div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="section impact" id="impact">
+    <section class="section-pad section-tint" id="impact">
       <div class="container">
-        <div class="section-head center reveal">
-          <p class="eyebrow"><span class="eyebrow-line"></span>Our impact<span class="eyebrow-line"></span></p>
-          <h2 class="section-title">Small acts. <span class="text-accent">Big feelings.</span></h2>
-          <p class="section-lead">Every visit is a chance to make someone feel seen, supported, and happy. This is what we stand for.</p>
+        <div class="section-head reveal">
+          <p class="eyebrow">Our impact</p>
+          <h2 class="section-title">What HEAVEN brings to every visit.</h2>
+          <p class="section-lead">We focus on simple, human things that make a real difference when people need it most.</p>
         </div>
 
         <div class="impact-grid">
           <article class="impact-card reveal">
-            <div class="ic-num">01</div>
-            <div class="ic-icon">💛</div>
-            <h3>Compassion First</h3>
-            <p>We lead with empathy. Every person we meet is treated with warmth, dignity, and genuine care — because feeling valued matters.</p>
+            <div class="impact-icon">💚</div>
+            <h3>Genuine Compassion</h3>
+            <p>We treat everyone with dignity, warmth, and respect. Every interaction is guided by empathy.</p>
           </article>
           <article class="impact-card reveal delay-1">
-            <div class="ic-num">02</div>
-            <div class="ic-icon">🎉</div>
-            <h3>Joy in Action</h3>
-            <p>We don't just wish for happiness — we create it. Games, activities, conversations, and laughter turn difficult days into bright ones.</p>
+            <div class="impact-icon">✨</div>
+            <h3>Moments of Joy</h3>
+            <p>Through activities, games, and conversations, we turn difficult days into brighter ones.</p>
           </article>
           <article class="impact-card reveal delay-2">
-            <div class="ic-num">03</div>
-            <div class="ic-icon">🤲</div>
-            <h3>Real Presence</h3>
-            <p>Sometimes the greatest gift is simply being there. We give our time, attention, and hearts to people who need company and support.</p>
+            <div class="impact-icon">🫶</div>
+            <h3>Human Presence</h3>
+            <p>Sometimes the most powerful thing is just being there — listening, caring, and showing up.</p>
           </article>
           <article class="impact-card reveal delay-3">
-            <div class="ic-num">04</div>
-            <div class="ic-icon">🌱</div>
+            <div class="impact-icon">🌱</div>
             <h3>Growing Together</h3>
-            <p>We're building a movement. The more kind people join HEAVEN, the more smiles we can create — and the further hope can reach.</p>
+            <p>Every new volunteer helps us reach more people and create more smiles in more places.</p>
           </article>
         </div>
 
-        <div class="stats-bar reveal">
-          <div class="stat">
-            <div class="stat-val"><span class="counter" data-target="1">0</span></div>
-            <div class="stat-label">Shared Mission</div>
-            <p>To make people feel loved, seen, and happy.</p>
-          </div>
-          <div class="stat">
-            <div class="stat-val"><span class="counter" data-target="100">0</span><span class="stat-unit">%</span></div>
-            <div class="stat-label">Heart & Commitment</div>
-            <p>Kindness, respect, and safe joyful moments.</p>
-          </div>
-          <div class="stat">
-            <div class="stat-val">∞</div>
-            <div class="stat-label">Room to Grow</div>
-            <p>Every new volunteer multiplies the impact.</p>
-          </div>
-          <div class="stat">
-            <div class="stat-val"><span class="counter" data-target="1">0</span></div>
-            <div class="stat-label">Smile at a Time</div>
-            <p>Because one moment can change a whole day.</p>
-          </div>
+        <div class="stats-row reveal">
+          <div class="stat-box"><div class="stat-num"><span class="counter" data-target="1">0</span></div><p class="stat-label">Shared mission</p><span class="stat-desc">To spread hope and happiness</span></div>
+          <div class="stat-box"><div class="stat-num"><span class="counter" data-target="100">0</span><small>%</small></div><p class="stat-label">From the heart</p><span class="stat-desc">Every visit done with care</span></div>
+          <div class="stat-box"><div class="stat-num"><span class="counter" data-target="1">0</span></div><p class="stat-label">Smile at a time</p><span class="stat-desc">Small moments, big meaning</span></div>
+          <div class="stat-box"><div class="stat-num">∞</div><p class="stat-label">Room to grow</p><span class="stat-desc">More volunteers, more impact</span></div>
         </div>
       </div>
     </section>
-    <section class="section team" id="team">
+    <section class="section-pad" id="team">
       <div class="container split reverse">
-        <div class="team-copy reveal">
-          <p class="eyebrow"><span class="eyebrow-line"></span>The people behind HEAVEN</p>
-          <h2 class="section-title">Different talents. <span class="text-accent">One big heart.</span></h2>
+        <div class="copy-panel reveal">
+          <p class="eyebrow">Our team</p>
+          <h2 class="section-title">Many hearts, <span class="accent">one mission.</span></h2>
           <p class="section-lead">
-            Our volunteers come with different stories, skills, and personalities — but we're united by the same
-            purpose: making someone's day better. Here's how we show up.
+            HEAVEN is made of volunteers with different talents, personalities, and stories — but we all share the same reason for being here: to make people feel better.
           </p>
-
-          <div class="roles">
-            <div class="role">
-              <div class="role-marker"><span>01</span></div>
-              <div class="role-body">
-                <h3>The Smile Makers</h3>
-                <p>They bring the energy — games, activities, music, and laughter that turn hospital rooms into places of joy.</p>
-              </div>
+          <div class="role-list">
+            <div class="role-item">
+              <div class="role-badge">01</div>
+              <div><h3>Smile Makers</h3><p>They bring energy, games, and laughter to create lighthearted, unforgettable moments.</p></div>
             </div>
-            <div class="role">
-              <div class="role-marker"><span>02</span></div>
-              <div class="role-body">
-                <h3>The Caring Listeners</h3>
-                <p>They bring the calm — sitting, talking, listening, and making sure no one feels alone in what they're going through.</p>
-              </div>
+            <div class="role-item">
+              <div class="role-badge">02</div>
+              <div><h3>Caring Listeners</h3><p>They offer time, attention, and conversation so no one feels alone during hard times.</p></div>
             </div>
-            <div class="role">
-              <div class="role-marker"><span>03</span></div>
-              <div class="role-body">
-                <h3>The Hope Builders</h3>
-                <p>They bring the momentum — organizing visits, growing the team, and inviting more people to be part of HEAVEN.</p>
-              </div>
+            <div class="role-item">
+              <div class="role-badge">03</div>
+              <div><h3>Hope Builders</h3><p>They help organize, grow, and spread HEAVEN's mission to reach more people.</p></div>
             </div>
           </div>
         </div>
-
-        <div class="team-visual reveal delay-1">
-          <div class="team-card">
-            <div class="team-card-top">
-              <img src="assets/logo.jpg" alt="HEAVEN" class="team-card-logo">
-              <div>
-                <strong>HEAVEN Volunteer Family</strong>
-                <span>Together, we make a difference</span>
-              </div>
+        <div class="team-panel reveal delay-1">
+          <div class="team-card-new">
+            <div class="team-card-head">
+              <img src="assets/logo.jpg" alt="HEAVEN logo" class="team-avatar">
+              <div><strong>The HEAVEN Family</strong><span>Volunteers united by kindness</span></div>
             </div>
-            <blockquote class="team-quote">
-              <span class="quote-mark">"</span>
-              <p>We may not change the whole world, but we can change someone's whole day — and that means everything.</p>
+            <blockquote class="team-quote-new">
+              "We may not change the whole world, but we can change someone's whole day — and that means everything."
             </blockquote>
-            <div class="team-tags">
-              <span class="ttag">Hospital Visits</span>
-              <span class="ttag">Children's Smiles</span>
-              <span class="ttag">Fun Activities</span>
-              <span class="ttag">Emotional Support</span>
-              <span class="ttag">Community</span>
-              <span class="ttag">Hope</span>
-            </div>
-            <div class="team-card-footer">
-              <div class="tcf-item"><span class="tcf-icon">🫶</span><span>Kindness in every action</span></div>
-              <div class="tcf-item"><span class="tcf-icon">🎈</span><span>Joy in every visit</span></div>
+            <div class="team-values">
+              <span>Hospital Visits</span><span>Children's Joy</span><span>Emotional Support</span><span>Fun Activities</span><span>Community</span>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="section journey" id="journey">
+    <section class="section-pad section-tint" id="journey">
       <div class="container">
         <div class="section-head center reveal">
-          <p class="eyebrow"><span class="eyebrow-line"></span>How to join<span class="eyebrow-line"></span></p>
-          <h2 class="section-title">Your journey starts <span class="text-accent">with one step.</span></h2>
-          <p class="section-lead">You don't need to have it all figured out. If you have a kind heart, you already belong here.</p>
+          <p class="eyebrow">Your journey</p>
+          <h2 class="section-title">How to become part of HEAVEN.</h2>
+          <p class="section-lead">Joining is simple. What matters most is your willingness to care.</p>
         </div>
-
-        <div class="journey-grid">
-          <div class="journey-step reveal">
-            <div class="js-top">
-              <span class="js-num">01</span>
-              <span class="js-icon">💌</span>
-            </div>
-            <h3>Send Your Message</h3>
-            <p>Fill out the volunteer form below. Tell us who you are, what you care about, and why you'd like to join.</p>
+        <div class="journey-grid-new">
+          <div class="journey-card reveal">
+            <span class="jc-num">01</span>
+            <h3>Apply</h3>
+            <p>Fill out the form and tell us about yourself. No experience needed — just a kind heart.</p>
           </div>
-          <div class="journey-step reveal delay-1">
-            <div class="js-top">
-              <span class="js-num">02</span>
-              <span class="js-icon">🤝</span>
-            </div>
-            <h3>We Connect</h3>
-            <p>We read every message personally. Our team will reach out, get to know you, and find the best way for you to help.</p>
+          <div class="journey-card reveal delay-1">
+            <span class="jc-num">02</span>
+            <h3>Connect</h3>
+            <p>We read every message personally and reach out to get to know you better.</p>
           </div>
-          <div class="journey-step reveal delay-2">
-            <div class="js-top">
-              <span class="js-num">03</span>
-              <span class="js-icon">🌟</span>
-            </div>
-            <h3>Make an Impact</h3>
-            <p>Join visits and activities. Bring your energy, your smile, and your presence to people who truly need it.</p>
+          <div class="journey-card reveal delay-2">
+            <span class="jc-num">03</span>
+            <h3>Volunteer</h3>
+            <p>Join our visits, bring smiles, and help create days people will never forget.</p>
           </div>
-          <div class="journey-step reveal delay-3">
-            <div class="js-top">
-              <span class="js-num">04</span>
-              <span class="js-icon">🌱</span>
-            </div>
-            <h3>Grow the Family</h3>
-            <p>Invite others, share the mission, and help HEAVEN reach more hospitals, more children, and more hearts.</p>
+          <div class="journey-card reveal delay-3">
+            <span class="jc-num">04</span>
+            <h3>Grow</h3>
+            <p>Invite others, share the mission, and help HEAVEN reach more hearts.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="quote-band">
-      <div class="container reveal">
-        <div class="quote-inner">
-          <div class="qmark" aria-hidden="true">"</div>
-          <blockquote>We would love to hear from all of you. Your time, your story, and your heart can help someone feel happy again. Even the smallest act of kindness can become someone's most unforgettable moment.</blockquote>
-          <div class="qattr">
+    <section class="section-pad quote-section">
+      <div class="container">
+        <div class="quote-card reveal">
+          <p class="quote-text">"Even the smallest act of kindness can become someone's most unforgettable moment."</p>
+          <div class="quote-attr">
             <img src="assets/logo.jpg" alt="" aria-hidden="true">
             <div><strong>The HEAVEN Team</strong><span>Volunteers with heart</span></div>
           </div>
         </div>
       </div>
     </section>
-    <section class="section join" id="join">
-      <div class="container join-layout">
-        <div class="join-copy reveal">
-          <p class="eyebrow"><span class="eyebrow-line"></span>Join HEAVEN</p>
-          <h2 class="section-title">Ready to be someone's <span class="text-accent">reason to smile?</span></h2>
+    <section class="section-pad join-section" id="join">
+      <div class="container join-grid">
+        <div class="join-info reveal">
+          <p class="eyebrow">Join HEAVEN</p>
+          <h2 class="section-title">Ready to make <span class="accent">someone smile?</span></h2>
           <p class="section-lead">
-            Whether you've volunteered before or this is your first step, there's a place for you here.
-            Tell us about yourself — we read every message with care and we'd love to welcome you into the family.
+            Your time, your energy, and your kindness can change someone's day. Fill out the form and take the first step — we'd love to welcome you.
           </p>
-
-          <div class="perks">
-            <div class="perk">
-              <div class="perk-icon">💌</div>
-              <div><strong>Every message matters</strong><p>We read every application personally and respond with care.</p></div>
-            </div>
-            <div class="perk">
-              <div class="perk-icon">🫶</div>
-              <div><strong>No experience needed</strong><p>A kind heart is all it takes. We'll figure out the rest together.</p></div>
-            </div>
-            <div class="perk">
-              <div class="perk-icon">🌟</div>
-              <div><strong>Make real impact</strong><p>Your time can turn an ordinary day into an unforgettable one.</p></div>
-            </div>
+          <div class="join-points">
+            <div class="jp"><span class="jp-icon">💌</span><div><strong>We read every message</strong><p>Your application is reviewed with care by our team.</p></div></div>
+            <div class="jp"><span class="jp-icon">🌟</span><div><strong>No experience required</strong><p>A kind heart is enough. We'll support you along the way.</p></div></div>
+            <div class="jp"><span class="jp-icon">🤝</span><div><strong>Be part of something real</strong><p>Join a family that shows up and makes a difference.</p></div></div>
           </div>
-
-          <div class="join-note">
-            <img src="assets/logo.jpg" alt="" aria-hidden="true">
-            <p><strong>From the HEAVEN team:</strong> We're so excited to meet you. Don't overthink it — just say hello.</p>
+          <div class="join-safe-note">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Your information is used only to contact you about volunteering with HEAVEN.</span>
           </div>
         </div>
 
-        <div class="form-wrap reveal delay-1">
-          <div class="form-card">
-            <div class="form-head">
+        <div class="form-panel reveal delay-1">
+          <div class="form-card-new">
+            <div class="form-top">
               <h3>Volunteer Application</h3>
-              <p>Fill in your details and take the first step.</p>
+              <p>Fill in your details below and we'll be in touch.</p>
             </div>
 
             <form id="volunteer-form" novalidate>
-              <div class="field-grid">
-                <label class="field">
-                  <span>Name <span class="req">*</span></span>
-                  <input type="text" name="name" id="name" autocomplete="name" required placeholder="Your full name">
-                  <small class="field-error" data-error-for="name"></small>
+              <div class="fg">
+                <label class="f">
+                  <span class="f-label">Full Name <span class="req">*</span></span>
+                  <input type="text" name="name" id="name" autocomplete="name" required placeholder="Enter your full name">
+                  <small class="f-err" data-error-for="name"></small>
                 </label>
-                <label class="field">
-                  <span>Number <span class="req">*</span></span>
-                  <input type="tel" name="number" id="number" autocomplete="tel" required placeholder="Your phone number">
-                  <small class="field-error" data-error-for="number"></small>
+                <label class="f">
+                  <span class="f-label">Phone Number <span class="req">*</span></span>
+                  <input type="tel" name="number" id="number" autocomplete="tel" required placeholder="Enter your phone number">
+                  <small class="f-err" data-error-for="number"></small>
                 </label>
-                <label class="field">
-                  <span>Age <span class="req">*</span></span>
+              </div>
+              <div class="fg">
+                <label class="f">
+                  <span class="f-label">Age <span class="req">*</span></span>
                   <input type="number" name="age" id="age" min="10" max="100" required placeholder="Your age">
-                  <small class="field-error" data-error-for="age"></small>
+                  <small class="f-err" data-error-for="age"></small>
                 </label>
-                <label class="field">
-                  <span>Email <span class="req">*</span></span>
+                <label class="f">
+                  <span class="f-label">Email <span class="req">*</span></span>
                   <input type="email" name="email" id="email" autocomplete="email" required placeholder="you@example.com">
-                  <small class="field-error" data-error-for="email"></small>
+                  <small class="f-err" data-error-for="email"></small>
                 </label>
               </div>
 
-              <fieldset class="field fieldset">
-                <legend>Have you had any experience with volunteering before, or any related experience at all? <span class="req">*</span></legend>
-                <div class="choice-row">
-                  <label class="choice">
+              <fieldset class="f fieldset-new">
+                <legend class="f-label">Have you volunteered before or have related experience? <span class="req">*</span></legend>
+                <div class="choice-row-new">
+                  <label class="choice-new">
                     <input type="radio" name="experience" value="yes" required>
-                    <span class="choice-ui"></span>
+                    <span class="choice-box"></span>
                     <span>Yes, I have</span>
                   </label>
-                  <label class="choice">
+                  <label class="choice-new">
                     <input type="radio" name="experience" value="no" required>
-                    <span class="choice-ui"></span>
+                    <span class="choice-box"></span>
                     <span>No, not yet</span>
                   </label>
                 </div>
-                <small class="field-error" data-error-for="experience"></small>
+                <small class="f-err" data-error-for="experience"></small>
               </fieldset>
 
-              <div class="field experience-details" id="experience-details" aria-hidden="true">
-                <label for="experience-text"><span>Tell us about your experience</span></label>
-                <textarea id="experience-text" name="experienceDetails" rows="4" placeholder="Share your volunteering experience or any related experience..."></textarea>
-                <small class="field-hint">What you did, where, and what it meant to you.</small>
+              <div class="f exp-details" id="experience-details" aria-hidden="true">
+                <label for="experience-text" class="f-label">Tell us about your experience</label>
+                <textarea id="experience-text" name="experienceDetails" rows="4" placeholder="Share your volunteering or related experience..."></textarea>
               </div>
 
-              <label class="field">
-                <span>If you want to tell us more about you!</span>
-                <textarea id="more" name="more" rows="4" placeholder="Your interests, why you want to join, or anything from your heart..."></textarea>
+              <label class="f">
+                <span class="f-label">Anything else you'd like us to know? <span class="opt">(optional)</span></span>
+                <textarea id="more" name="more" rows="4" placeholder="Your interests, why you want to join, or a message from your heart..."></textarea>
               </label>
 
-              <div class="form-footer">
-                <button type="submit" class="btn btn-primary btn-submit">
-                  <span>Send My Message</span>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </button>
-                <p class="form-note">You're one step away from making someone smile.</p>
-              </div>
+              <button type="submit" class="btn btn-primary btn-full btn-submit">
+                <span>Send My Application</span>
+              </button>
+              <p class="form-footnote">By submitting, you're taking a beautiful step toward making someone smile.</p>
             </form>
 
-            <div class="form-success" id="form-success" hidden>
-              <div class="success-burst" aria-hidden="true">
-                <span></span><span></span><span></span><span></span>
-              </div>
-              <div class="success-icon">✨</div>
-              <h3>Thank you for reaching out!</h3>
-              <p>Your message means so much to HEAVEN. We'll read it with care and get back to you soon. Welcome to the beginning of something beautiful.</p>
-              <button type="button" class="btn btn-outline" id="send-another">Send another message</button>
+            <div class="form-success-new" id="form-success" hidden>
+              <div class="success-ring"><span>✓</span></div>
+              <h3>Application received!</h3>
+              <p>Thank you for reaching out to HEAVEN. We read every message with care and will get back to you soon.</p>
+              <button type="button" class="btn btn-secondary" id="send-another">Send another message</button>
             </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section class="section share-section">
-      <div class="container">
-        <div class="share-card reveal">
-          <div class="share-main">
-            <p class="eyebrow"><span class="eyebrow-line"></span>Spread the word</p>
-            <h2>Know someone with a <span class="text-accent-light">kind heart?</span></h2>
-            <p>Share HEAVEN with a friend, family member, or anyone who wants to make a difference. One share can bring one more smile.</p>
-            <div class="share-link-box">
-              <span class="share-label">HEAVEN link</span>
-              <a id="site-share-url" class="share-url" href="/">Loading link...</a>
-            </div>
-          </div>
-          <div class="share-side">
-            <button type="button" class="btn btn-primary btn-invert" id="copy-link-btn">
-              <span class="btn-ico" aria-hidden="true">🔗</span>
-              <span id="copy-link-text">Copy HEAVEN link</span>
-            </button>
-            <button type="button" class="btn btn-outline-light" id="native-share-btn" hidden>
-              <span class="btn-ico" aria-hidden="true">↗</span>
-              <span>Share</span>
-            </button>
-            <p class="copy-feedback" id="copy-feedback" role="status" aria-live="polite"></p>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-grid">
-      <div class="footer-brand-col">
-        <a href="#home" class="footer-brand">
-          <img src="assets/logo.jpg" alt="HEAVEN logo" class="footer-logo">
-          <div><strong>HEAVEN</strong><span>Volunteers with heart</span></div>
-        </a>
-        <p class="footer-desc">Bringing joy, hope, and unforgettable days to hospitals, ill people, and children. Together, we make smiles happen.</p>
+  <footer class="site-footer-new">
+    <div class="container footer-top">
+      <div class="footer-brand-new">
+        <img src="assets/logo.jpg" alt="HEAVEN logo" class="footer-logo-new">
+        <div>
+          <strong>HEAVEN</strong>
+          <p>Bringing joy, hope, and unforgettable days to hospitals, ill people, and children.</p>
+        </div>
       </div>
-      <div class="footer-nav">
-        <div class="footer-col">
+      <div class="footer-cols">
+        <div class="footer-col-new">
           <h4>Explore</h4>
           <a href="#about">About</a>
           <a href="#impact">Impact</a>
-          <a href="#team">Our Team</a>
+          <a href="#team">Team</a>
           <a href="#journey">Journey</a>
         </div>
-        <div class="footer-col">
-          <h4>Get Involved</h4>
+        <div class="footer-col-new">
+          <h4>Get involved</h4>
           <a href="#join">Volunteer</a>
-          <a href="#join">Send a Message</a>
-          <button type="button" class="footer-link-btn" id="footer-copy-link">Copy Site Link</button>
+          <a href="#join">Apply Now</a>
         </div>
       </div>
     </div>
-    <div class="container footer-bottom">
+    <div class="container footer-bottom-new">
       <p>&copy; <span id="year"></span> HEAVEN. Made with love for every smile.</p>
       <p>Small acts of kindness, big moments of happiness.</p>
     </div>
