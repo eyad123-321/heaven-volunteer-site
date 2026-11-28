@@ -1,4 +1,4 @@
-(() => {
+﻿(() => {
   'use strict';
 
   // Header scroll state
@@ -176,13 +176,25 @@
     if (submitText) submitText.textContent = 'Sending...';
 
     try {
-      const res = await fetch('/api/applications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Could not submit your application.');
+      const api = window.HEAVEN_API_URL;
+      let data;
+      if (api) {
+        const res = await fetch(api, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'submit', ...payload })
+        });
+        data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) throw new Error(data.error || 'Could not submit your application.');
+      } else {
+        const res = await fetch('/api/applications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not submit your application.');
+      }
 
       // Keep a local backup too
       try {
@@ -222,10 +234,12 @@
     form.hidden = false;
   });
 
-  // Copy link with smile
+  // Share link
   const copyBtn = document.getElementById('copy-link-btn');
   const copyText = document.getElementById('copy-link-text');
   const copyFeedback = document.getElementById('copy-feedback');
+  const shareUrlEl = document.getElementById('site-share-url');
+  const nativeShareBtn = document.getElementById('native-share-btn');
   const toast = document.getElementById('toast');
 
   const showToast = (msg) => {
@@ -240,20 +254,27 @@
     }, 2600);
   };
 
+  const siteUrl = new URL(window.location.origin + window.location.pathname);
+  siteUrl.hash = '';
+  siteUrl.search = '';
+  const shareUrl = siteUrl.toString();
+  if (shareUrlEl) {
+    shareUrlEl.href = shareUrl;
+    shareUrlEl.textContent = shareUrl.replace(/^https?:\/\//, '');
+  }
+
   async function copySiteLink() {
-    const url = window.location.href;
-    const shareText = `Join HEAVEN and help us bring smiles to those who need it most! ${url} 😊`;
+    const shareText = `Join HEAVEN and help us bring smiles to those who need it most! ${shareUrl} ??`;
     try {
       await navigator.clipboard.writeText(shareText);
-      if (copyFeedback) copyFeedback.textContent = 'Link copied! Send it to a friend with a smile 😊';
-      if (copyText) copyText.textContent = 'Copied with a smile!';
-      showToast('Copied! Share it with a friend 😊');
+      if (copyFeedback) copyFeedback.textContent = 'Link copied! Send it to a friend with a smile ??';
+      if (copyText) copyText.textContent = 'Copied!';
+      showToast('Link copied! Send it with a smile ??');
       setTimeout(() => {
-        if (copyText) copyText.textContent = 'Copy site link & send it with a smile';
+        if (copyText) copyText.textContent = 'Copy HEAVEN link';
         if (copyFeedback) copyFeedback.textContent = '';
       }, 2800);
     } catch (_) {
-      // Fallback
       const ta = document.createElement('textarea');
       ta.value = shareText;
       ta.style.position = 'fixed';
@@ -262,18 +283,35 @@
       ta.select();
       try {
         document.execCommand('copy');
-        if (copyFeedback) copyFeedback.textContent = 'Link copied! Send it to a friend with a smile 😊';
-        showToast('Copied! Share it with a friend 😊');
+        if (copyFeedback) copyFeedback.textContent = 'Link copied! Send it to a friend with a smile ??';
+        showToast('Link copied! Send it with a friend ??');
       } catch (err) {
-        if (copyFeedback) copyFeedback.textContent = 'Could not copy automatically. Please copy the URL from your browser.';
+        if (copyFeedback) copyFeedback.textContent = 'Could not copy automatically. Please copy the link shown above.';
       }
       document.body.removeChild(ta);
-      setTimeout(() => { if (copyFeedback) copyFeedback.textContent = ''; }, 2800);
+      setTimeout(() => {
+        if (copyText) copyText.textContent = 'Copy HEAVEN link';
+        if (copyFeedback) copyFeedback.textContent = '';
+      }, 2800);
     }
   }
   copyBtn?.addEventListener('click', copySiteLink);
+
+  if (nativeShareBtn && navigator.share) {
+    nativeShareBtn.hidden = false;
+    nativeShareBtn.addEventListener('click', async () => {
+      try {
+        await navigator.share({
+          title: 'HEAVEN Volunteers',
+          text: 'Join HEAVEN and help us bring smiles to those who need it most!',
+          url: shareUrl
+        });
+      } catch (_) { /* user cancelled */ }
+    });
+  }
 
   // Year
   const year = document.getElementById('year');
   if (year) year.textContent = String(new Date().getFullYear());
 })();
+

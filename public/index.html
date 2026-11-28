@@ -254,15 +254,23 @@
 
     <section class="section share-section">
       <div class="share-card reveal">
-        <div>
+        <div class="share-copy">
           <p class="eyebrow">Spread the kindness</p>
           <h2>Invite a friend to be part of HEAVEN.</h2>
-          <p>Share our site with someone who has a kind heart. One share can bring one more smile.</p>
+          <p>Share this page with someone who has a kind heart. The link opens this same HEAVEN site so they can learn about us and join.</p>
+          <div class="share-link-box" aria-label="Site link">
+            <span class="share-link-label">HEAVEN link</span>
+            <a id="site-share-url" class="share-link-url" href="/">Loading link...</a>
+          </div>
         </div>
         <div class="share-actions">
           <button type="button" class="btn btn-primary" id="copy-link-btn">
             <span class="btn-icon" aria-hidden="true">🔗</span>
-            <span id="copy-link-text">Copy site link & send it with a smile</span>
+            <span id="copy-link-text">Copy HEAVEN link</span>
+          </button>
+          <button type="button" class="btn btn-ghost share-native-btn" id="native-share-btn" hidden>
+            <span class="btn-icon" aria-hidden="true">↗</span>
+            <span>Share</span>
           </button>
           <p class="copy-feedback" id="copy-feedback" role="status" aria-live="polite"></p>
         </div>
@@ -282,6 +290,7 @@
   </footer>
 
   <div class="toast" id="toast" role="status" aria-live="polite" aria-hidden="true"></div>
+  <script src="config.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

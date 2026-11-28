@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HEAVEN Admin - Volunteer Applications</title>
+  <link rel="icon" href="assets/logo.jpg" type="image/jpeg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div class="bg-orb bg-orb-a"></div>
+  <div class="bg-orb bg-orb-b"></div>
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/logo.jpg" alt="HEAVEN logo" class="logo">
+      <div>
+        <p class="eyebrow">HEAVEN</p>
+        <h1>Volunteer Applications</h1>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <a href="/" class="btn btn-ghost">View Site</a>
+      <button id="logout-btn" class="btn btn-ghost" hidden>Logout</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="login-panel" class="panel login-panel">
+      <h2>Admin access</h2>
+      <p>Enter the admin password to view and manage volunteer applications.</p>
+      <form id="login-form" class="login-form">
+        <label class="field">
+          <span>Admin password</span>
+          <input type="password" id="admin-password" autocomplete="current-password" required placeholder="Password">
+        </label>
+        <button type="submit" class="btn btn-primary">Open Dashboard</button>
+        <p id="login-error" class="error" role="status"></p>
+      </form>
+      <p class="hint">Default password is <code>heaven-admin</code> unless changed in <code>.env</code>.</p>
+    </section>
+
+    <section id="dashboard" hidden>
+      <div class="stats" id="stats"></div>
+
+      <div class="panel toolbar-panel">
+        <div>
+          <h2>Applications</h2>
+          <p id="config-info" class="muted"></p>
+        </div>
+        <div class="toolbar">
+          <label class="field compact">
+            <span>Status</span>
+            <select id="filter-status">
+              <option value="all">All</option>
+              <option value="pending">Pending</option>
+              <option value="accepted">Accepted</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </label>
+          <button id="refresh-btn" class="btn btn-ghost">Refresh</button>
+        </div>
+      </div>
+
+      <div id="apps-empty" class="panel empty" hidden>No applications yet. When someone submits the form, it will appear here.</div>
+      <div id="apps-list" class="apps-list"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" aria-live="polite"></div>
+  <script src="config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
+const { DatabaseSync } = require('node:sqlite');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -15,28 +16,87 @@ const GMAIL_USER = process.env.GMAIL_USER || '';
 const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD || '';
 const SITE_URL = process.env.SITE_URL || `http://localhost:${PORT}`;
 
-const DATA_DIR = path.join(__dirname, 'data');
-const DB_FILE = path.join(DATA_DIR, 'applications.json');
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
+const DB_FILE = path.join(DATA_DIR, 'heaven.db');
+const LEGACY_JSON = path.join(DATA_DIR, 'applications.json');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
-if (!fs.existsSync(DB_FILE)) fs.writeFileSync(DB_FILE, '[]', 'utf8');
+const db = new DatabaseSync(DB_FILE);
+db.exec(`
+  CREATE TABLE IF NOT EXISTS applications (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    number TEXT NOT NULL,
+    age INTEGER NOT NULL,
+    email TEXT NOT NULL,
+    experience TEXT NOT NULL,
+    experienceDetails TEXT NOT NULL DEFAULT '',
+    more TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    submittedAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL,
+    acceptedAt TEXT,
+    rejectedAt TEXT,
+    acceptanceEmailSentAt TEXT,
+    acceptanceEmailError TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_applications_submittedAt ON applications(submittedAt DESC);
+`);
+
+function rowToApp(row) {
+  if (!row) return null;
+  return { ...row, age: Number(row.age) };
+}
+
+function migrateLegacyJson() {
+  const count = db.prepare('SELECT COUNT(*) AS c FROM applications').get().c;
+  if (count > 0) return;
+  const candidates = [LEGACY_JSON, path.join(__dirname, 'data', 'applications.json')];
+  const src = candidates.find(p => fs.existsSync(p));
+  if (!src) return;
+  console.log('Migrating legacy applications from', src);
+  try {
+    const raw = fs.readFileSync(src, 'utf8');
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr) || arr.length === 0) return;
+    const insert = db.prepare(`INSERT OR IGNORE INTO applications
+      (id,name,number,age,email,experience,experienceDetails,more,status,submittedAt,updatedAt,acceptedAt,rejectedAt,acceptanceEmailSentAt,acceptanceEmailError)
+      VALUES (@id,@name,@number,@age,@email,@experience,@experienceDetails,@more,@status,@submittedAt,@updatedAt,@acceptedAt,@rejectedAt,@acceptanceEmailSentAt,@acceptanceEmailError)`);
+    db.exec('BEGIN');
+    try {
+      for (const a of arr) {
+        insert.run({
+          id: String(a.id || crypto.randomUUID()),
+          name: String(a.name || ''),
+          number: String(a.number || ''),
+          age: Number(a.age || 0),
+          email: String(a.email || ''),
+          experience: String(a.experience || 'no'),
+          experienceDetails: String(a.experienceDetails || ''),
+          more: String(a.more || ''),
+          status: String(a.status || 'pending'),
+          submittedAt: String(a.submittedAt || new Date().toISOString()),
+          updatedAt: String(a.updatedAt || a.submittedAt || new Date().toISOString()),
+          acceptedAt: a.acceptedAt || null,
+          rejectedAt: a.rejectedAt || null,
+          acceptanceEmailSentAt: a.acceptanceEmailSentAt || null,
+          acceptanceEmailError: a.acceptanceEmailError || null,
+        });
+      }
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+    console.log(`Migrated ${arr.length} applications from legacy JSON.`);
+  } catch (err) {
+    console.error('Legacy JSON migration failed:', err.message);
+  }
+}
+migrateLegacyJson();
 
 app.use(express.json({ limit: '200kb' }));
 app.use(express.urlencoded({ extended: false }));
-
-function readApps() {
-  try {
-    const raw = fs.readFileSync(DB_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeApps(apps) {
-  fs.writeFileSync(DB_FILE, JSON.stringify(apps, null, 2), 'utf8');
-}
 
 // Simple in-memory rate limit for submissions
 const submitHits = new Map();
@@ -145,20 +205,23 @@ app.post('/api/applications', rateLimitSubmit, (req, res) => {
   const v = validatePayload(req.body);
   if (!v.ok) return res.status(400).json({ error: 'Validation failed', errors: v.errors });
 
-  const apps = readApps();
+  const now = new Date().toISOString();
   const appEntry = {
     id: crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex'),
     ...v.data,
     status: 'pending', // pending | accepted | rejected
-    submittedAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    submittedAt: now,
+    updatedAt: now,
     acceptedAt: null,
     rejectedAt: null,
     acceptanceEmailSentAt: null,
     acceptanceEmailError: null
   };
-  apps.unshift(appEntry);
-  writeApps(apps);
+
+  db.prepare(`INSERT INTO applications
+    (id,name,number,age,email,experience,experienceDetails,more,status,submittedAt,updatedAt,acceptedAt,rejectedAt,acceptanceEmailSentAt,acceptanceEmailError)
+    VALUES (@id,@name,@number,@age,@email,@experience,@experienceDetails,@more,@status,@submittedAt,@updatedAt,@acceptedAt,@rejectedAt,@acceptanceEmailSentAt,@acceptanceEmailError)`
+  ).run(appEntry);
 
   const waLink = waLinkForApp(appEntry);
   console.log('\n=== NEW HEAVEN APPLICATION ===');
@@ -179,7 +242,7 @@ app.post('/api/applications', rateLimitSubmit, (req, res) => {
 });
 
 app.get('/api/admin/applications', auth, (req, res) => {
-  const apps = readApps().map(a => ({ ...a, whatsappLink: waLinkForApp(a) }));
+  const apps = db.prepare('SELECT * FROM applications ORDER BY submittedAt DESC').all().map(rowToApp).map(a => ({ ...a, whatsappLink: waLinkForApp(a) }));
   res.json({ ok: true, applications: apps, config: { adminEmail: ADMIN_EMAIL, whatsappNumber: ADMIN_WHATSAPP_NUMBER, gmailConfigured: !!(GMAIL_USER && GMAIL_APP_PASSWORD) } });
 });
 
@@ -188,14 +251,14 @@ app.post('/api/admin/applications/:id/status', auth, async (req, res) => {
   const status = clean(req.body.status);
   if (!['accepted', 'rejected', 'pending'].includes(status)) return res.status(400).json({ error: 'Invalid status' });
 
-  const apps = readApps();
-  const idx = apps.findIndex(a => a.id === id);
-  if (idx === -1) return res.status(404).json({ error: 'Not found' });
-  const appEntry = apps[idx];
+  const appEntry = rowToApp(db.prepare('SELECT * FROM applications WHERE id = ?').get(id));
+  if (!appEntry) return res.status(404).json({ error: 'Not found' });
+
   appEntry.status = status;
   appEntry.updatedAt = new Date().toISOString();
-  if (status === 'accepted') appEntry.acceptedAt = new Date().toISOString();
-  if (status === 'rejected') appEntry.rejectedAt = new Date().toISOString();
+  if (status === 'accepted') appEntry.acceptedAt = appEntry.acceptedAt || new Date().toISOString();
+  if (status === 'rejected') appEntry.rejectedAt = appEntry.rejectedAt || new Date().toISOString();
+  if (status === 'pending') { appEntry.acceptedAt = null; appEntry.rejectedAt = null; }
 
   let emailSent = false;
   let emailError = null;
@@ -211,28 +274,28 @@ app.post('/api/admin/applications/:id/status', auth, async (req, res) => {
     }
   }
 
-  apps[idx] = appEntry;
-  writeApps(apps);
+  db.prepare(`UPDATE applications SET
+    status=@status, updatedAt=@updatedAt, acceptedAt=@acceptedAt, rejectedAt=@rejectedAt,
+    acceptanceEmailSentAt=@acceptanceEmailSentAt, acceptanceEmailError=@acceptanceEmailError
+    WHERE id=@id`).run(appEntry);
+
   res.json({ ok: true, application: { ...appEntry, whatsappLink: waLinkForApp(appEntry) }, emailSent, emailError });
 });
 
 app.post('/api/admin/applications/:id/resend-email', auth, async (req, res) => {
-  const apps = readApps();
-  const idx = apps.findIndex(a => a.id === req.params.id);
-  if (idx === -1) return res.status(404).json({ error: 'Not found' });
-  const appEntry = apps[idx];
+  const appEntry = rowToApp(db.prepare('SELECT * FROM applications WHERE id = ?').get(req.params.id));
+  if (!appEntry) return res.status(404).json({ error: 'Not found' });
   try {
     await sendAcceptanceEmail(appEntry);
     appEntry.acceptanceEmailSentAt = new Date().toISOString();
     appEntry.acceptanceEmailError = null;
     appEntry.updatedAt = new Date().toISOString();
-    apps[idx] = appEntry;
-    writeApps(apps);
+    db.prepare('UPDATE applications SET acceptanceEmailSentAt=@acceptanceEmailSentAt, acceptanceEmailError=@acceptanceEmailError, updatedAt=@updatedAt WHERE id=@id').run(appEntry);
     res.json({ ok: true, application: { ...appEntry, whatsappLink: waLinkForApp(appEntry) } });
   } catch (err) {
     appEntry.acceptanceEmailError = err.message || String(err);
-    apps[idx] = appEntry;
-    writeApps(apps);
+    appEntry.updatedAt = new Date().toISOString();
+    db.prepare('UPDATE applications SET acceptanceEmailError=@acceptanceEmailError, updatedAt=@updatedAt WHERE id=@id').run(appEntry);
     res.status(500).json({ error: appEntry.acceptanceEmailError });
   }
 });

@@ -28,14 +28,51 @@
     showToast._t = setTimeout(() => toast.classList.remove('show'), 2600);
   }
 
-  async function api(path, opts = {}) {
+  const API = window.HEAVEN_API_URL || '';
+
+  async function api(action, payload = {}, opts = {}) {
+    if (API) {
+      const method = (opts.method || 'POST').toUpperCase();
+      let res;
+      if (method === 'GET') {
+        const url = new URL(API);
+        url.searchParams.set('action', action);
+        url.searchParams.set('password', getPass());
+        Object.entries(payload).forEach(([k,v]) => { if (v !== undefined && v !== null) url.searchParams.set(k, v); });
+        res = await fetch(url.toString(), { method: 'GET' });
+      } else {
+        res = await fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, password: getPass(), ...payload })
+        });
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        const err = new Error(data.error || 'Request failed');
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
+      return data;
+    }
+
+    // Local Node.js fallback
+    const map = {
+      list: ['/api/admin/applications', 'GET'],
+      config: ['/api/admin/config', 'GET'],
+      setStatus: [`/api/admin/applications/${encodeURIComponent(payload.id)}/status`, 'POST'],
+      resendEmail: [`/api/admin/applications/${encodeURIComponent(payload.id)}/resend-email`, 'POST'],
+    };
+    const [path, method] = map[action] || [action, opts.method || 'GET'];
     const res = await fetch(path, {
-      ...opts,
+      method,
       headers: {
         'Content-Type': 'application/json',
         'x-admin-password': getPass(),
         ...(opts.headers || {})
-      }
+      },
+      body: method === 'GET' ? undefined : JSON.stringify(payload)
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -115,7 +152,7 @@
   }
 
   async function load() {
-    const data = await api('/api/admin/applications');
+    const data = await api('list');
     apps = data.applications || [];
     config = data.config || {};
     render();
@@ -189,21 +226,18 @@
         showToast('Details copied.');
       } else if (action === 'accept' || action === 'reject' || action === 'pending') {
         const status = action === 'accept' ? 'accepted' : action === 'reject' ? 'rejected' : 'pending';
-        const data = await api(`/api/admin/applications/${encodeURIComponent(id)}/status`, {
-          method: 'POST',
-          body: JSON.stringify({ status })
-        });
+        const data = await api('setStatus', { id, status });
         const idx = apps.findIndex(a => a.id === id);
         if (idx !== -1) apps[idx] = data.application;
         render();
         if (status === 'accepted') {
           if (data.emailSent) showToast('Volunteer accepted and email sent.');
-          else showToast(`Accepted, but email failed: ${data.emailError || 'check .env'}`);
+          else showToast(`Accepted, but email failed: ${data.emailError || 'check config'}`);
         } else {
           showToast(`Application marked as ${status}.`);
         }
       } else if (action === 'resend') {
-        const data = await api(`/api/admin/applications/${encodeURIComponent(id)}/resend-email`, { method: 'POST' });
+        const data = await api('resendEmail', { id });
         const idx = apps.findIndex(a => a.id === id);
         if (idx !== -1) apps[idx] = data.application;
         render();
