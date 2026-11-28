@@ -2,7 +2,15 @@
   'use strict';
 
   const header = document.getElementById('site-header');
-  const onScroll = () => { if (header) header.classList.toggle('scrolled', window.scrollY > 20); };
+  const progress = document.getElementById('scroll-progress');
+  const onScroll = () => {
+    const y = window.scrollY;
+    if (header) header.classList.toggle('scrolled', y > 20);
+    if (progress) {
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      progress.style.width = (h > 0 ? (y / h) * 100 : 0) + '%';
+    }
+  };
   onScroll();
   window.addEventListener('scroll', onScroll, { passive: true });
 
@@ -293,6 +301,9 @@
       try { await navigator.share({ title: 'HEAVEN Volunteers', text: 'Join HEAVEN and help us bring smiles to those who need it most!', url: shareUrl }); } catch (_) {}
     });
   }
+
+  const footerCopy = document.getElementById('footer-copy-link');
+  footerCopy?.addEventListener('click', copySiteLink);
 
   const year = document.getElementById('year');
   if (year) year.textContent = String(new Date().getFullYear());
