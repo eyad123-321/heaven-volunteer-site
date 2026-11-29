@@ -68,6 +68,18 @@
     counters.forEach(c => cio.observe(c));
   }
 
+  document.querySelectorAll('.faq-q').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const item = btn.closest('.faq-item');
+      if (!item) return;
+      const panel = item.querySelector('.faq-panel');
+      const open = btn.getAttribute('aria-expanded') === 'true';
+      btn.setAttribute('aria-expanded', String(!open));
+      item.classList.toggle('open', !open);
+      if (panel) panel.hidden = open;
+    });
+  });
+
   const toast = document.getElementById('toast');
   const showToast = (msg) => {
     if (!toast) return;
@@ -75,125 +87,267 @@
     toast.classList.add('show');
     toast.setAttribute('aria-hidden', 'false');
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => { toast.classList.remove('show'); toast.setAttribute('aria-hidden', 'true'); }, 2800);
+    showToast._t = setTimeout(() => { toast.classList.remove('show'); toast.setAttribute('aria-hidden', 'true'); }, 3000);
   };
 
-  // Form
   const form = document.getElementById('volunteer-form');
+  const fld = (name) => form?.elements.namedItem(name);
   const success = document.getElementById('form-success');
+  const successMessage = document.getElementById('success-message');
   const sendAnother = document.getElementById('send-another');
+  const notifyLink = document.getElementById('notify-whatsapp');
+  const retryBtn = document.getElementById('retry-submit');
+  const syncNote = document.getElementById('sync-note');
   const expDetails = document.getElementById('experience-details');
   const expText = document.getElementById('experience-text');
   const expRadios = document.querySelectorAll('input[name="experience"]');
+
+  const PENDING_KEY = 'heaven-pending-applications';
+  let latestPayload = null;
+
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+
+  function readPending() {
+    try { return JSON.parse(localStorage.getItem(PENDING_KEY) || '[]'); } catch (_) { return []; }
+  }
+  function savePending(payload) {
+    try {
+      const all = readPending().filter(p => p.clientId !== payload.clientId);
+      all.push({ clientId: payload.clientId, payload, savedAt: new Date().toISOString() });
+      localStorage.setItem(PENDING_KEY, JSON.stringify(all.slice(-10)));
+    } catch (_) {}
+  }
+  function removePending(clientId) {
+    try {
+      const all = readPending().filter(p => p.clientId !== clientId);
+      localStorage.setItem(PENDING_KEY, JSON.stringify(all));
+    } catch (_) {}
+  }
 
   const setExpVisible = (visible) => {
     if (!expDetails) return;
     expDetails.classList.toggle('is-visible', visible);
     expDetails.setAttribute('aria-hidden', String(!visible));
-    if (expText) { if (!visible) { expText.value = ''; clearError('experience-text'); } }
+    if (expText && !visible) { expText.value = ''; clearError('experience-text'); }
   };
   expRadios.forEach(r => r.addEventListener('change', () => {
     setExpVisible(r.value === 'yes' && r.checked);
     clearError('experience');
   }));
+  setExpVisible(!!form?.querySelector('input[name="experience"][value="yes"]')?.checked);
 
   function clearError(key) {
-    const el = document.querySelector(`[data-error-for="${key}"]`);
-    if (el) el.textContent = '';
-    const input = document.getElementById(key);
-    if (input) input.classList.remove('invalid');
+    document.querySelectorAll(`[data-error-for="${key}"]`).forEach(el => { el.textContent = ''; });
+    const inputs = form?.elements[key];
+    if (inputs) {
+      (inputs.length !== undefined ? Array.from(inputs) : [inputs]).forEach(el => el.classList?.remove('invalid'));
+    }
+    const byId = document.getElementById(key);
+    if (byId) byId.classList.remove('invalid');
+    const detail = expDetails?.querySelector('.f-err-detail');
+    if (key === 'experience-text' && detail) detail.textContent = '';
   }
   function setError(key, msg) {
     const el = document.querySelector(`[data-error-for="${key}"]`);
     if (el) el.textContent = msg;
-    const input = document.getElementById(key);
-    if (input) input.classList.add('invalid');
+    const inputs = form?.elements[key];
+    if (inputs) {
+      (inputs.length !== undefined ? Array.from(inputs) : [inputs]).forEach(el => el.classList?.add('invalid'));
+    }
+    const byId = document.getElementById(key);
+    if (byId) byId.classList.add('invalid');
   }
   function clearAllErrors() {
-    form?.querySelectorAll('.f-err').forEach(el => el.textContent = '');
+    form?.querySelectorAll('.field-error, .f-err-detail').forEach(el => { el.textContent = ''; });
     form?.querySelectorAll('.invalid').forEach(el => el.classList.remove('invalid'));
   }
 
   function validate() {
     clearAllErrors();
     let ok = true;
-    const name = form.name.value.trim();
-    const number = form.number.value.trim();
-    const age = form.age.value.trim();
-    const email = form.email.value.trim();
-    const experience = form.querySelector('input[name="experience"]:checked');
+    const checked = (name) => form.querySelector(`input[name="${name}"]:checked`)?.value || '';
+    const name = fld('name').value.trim();
+    const number = fld('number').value.trim();
+    const age = fld('age').value.trim();
+    const email = fld('email').value.trim();
+    const city = fld('city').value.trim();
+    const availability = fld('availability').value.trim();
+
     if (!name) { setError('name', 'Please enter your name.'); ok = false; }
     if (!number) { setError('number', 'Please enter your phone number.'); ok = false; }
     else if (!/^[0-9+\-\s()]{7,20}$/.test(number)) { setError('number', 'Please enter a valid phone number.'); ok = false; }
     if (!age) { setError('age', 'Please enter your age.'); ok = false; }
-    else if (Number(age) < 10 || Number(age) > 100) { setError('age', 'Age must be between 10 and 100.'); ok = false; }
+    else if (!/^\d+$/.test(age) || Number(age) < 10 || Number(age) > 100) { setError('age', 'Age must be between 10 and 100.'); ok = false; }
     if (!email) { setError('email', 'Please enter your email.'); ok = false; }
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError('email', 'Please enter a valid email address.'); ok = false; }
-    if (!experience) { setError('experience', 'Please select an option.'); ok = false; }
-    if (experience && experience.value === 'yes' && !expText.value.trim()) {
+    if (!city) { setError('city', 'Please tell us your city or area.'); ok = false; }
+    if (!availability) { setError('availability', 'Please choose your availability.'); ok = false; }
+    if (!checked('contactPreference')) { setError('contactPreference', 'Please choose how we should contact you.'); ok = false; }
+    if (!checked('experience')) { setError('experience', 'Please select an option.'); ok = false; }
+    if (checked('experience') === 'yes' && !expText.value.trim()) {
       let detailErr = expDetails.querySelector('.f-err-detail');
-      if (!detailErr) { detailErr = document.createElement('small'); detailErr.className = 'f-err f-err-detail'; expDetails.appendChild(detailErr); }
+      if (!detailErr) {
+        detailErr = document.createElement('small');
+        detailErr.className = 'field-error f-err-detail';
+        detailErr.dataset.errorFor = 'experience-text';
+        expDetails.appendChild(detailErr);
+      }
       detailErr.textContent = 'Please tell us about your experience.';
-      expText.classList.add('invalid'); ok = false;
-    } else { const d = expDetails?.querySelector('.f-err-detail'); if (d) d.textContent = ''; }
+      expText.classList.add('invalid');
+      ok = false;
+    }
+    if (!fld('consent').checked) { setError('consent', 'Please agree before sending.'); ok = false; }
     return ok;
   }
 
-  form?.querySelectorAll('input, textarea').forEach(el => {
-    el.addEventListener('input', () => {
-      clearError(el.id || el.name);
-      el.classList.remove('invalid');
-      if (el === expText) { const d = expDetails?.querySelector('.f-err-detail'); if (d) d.textContent = ''; }
-    });
-  });
+  function buildMore(base) {
+    const lines = [];
+    if (base.more) lines.push(`About me: ${base.more}`);
+    if (base.city) lines.push(`City / area: ${base.city}`);
+    if (base.availability) lines.push(`Availability: ${base.availability}`);
+    if (base.hearAbout) lines.push(`Heard about us: ${base.hearAbout}`);
+    if (base.skills?.length) lines.push(`Skills: ${base.skills.join(', ')}`);
+    if (base.contactPreference) lines.push(`Preferred contact: ${base.contactPreference}`);
+    lines.push('Consent: Yes - HEAVEN may use these details only to contact me about volunteering.');
+    return lines.join('\n');
+  }
+
+  function payloadFromForm() {
+    const checkedValues = (name) => Array.from(form.querySelectorAll(`input[name="${name}"]:checked`)).map(el => el.value.trim()).filter(Boolean);
+    const base = {
+      clientId: latestPayload?.clientId || uid(),
+      name: fld('name').value.trim(),
+      number: fld('number').value.trim(),
+      age: fld('age').value.trim(),
+      email: fld('email').value.trim().toLowerCase(),
+      city: fld('city').value.trim(),
+      availability: fld('availability').value.trim(),
+      hearAbout: fld('hearAbout').value.trim(),
+      skills: checkedValues('skills'),
+      contactPreference: form.querySelector('input[name="contactPreference"]:checked')?.value || '',
+      experience: form.querySelector('input[name="experience"]:checked')?.value || '',
+      experienceDetails: expText.value.trim(),
+      more: fld('more').value.trim(),
+      consent: fld('consent').checked ? 'yes' : ''
+    };
+    return { ...base, more: buildMore(base) };
+  }
+
+  function showSuccessSent(data) {
+    if (successMessage) successMessage.textContent = 'Thank you for reaching out. We read every message with care and will contact you through the method you chose.';
+    if (notifyLink) {
+      const wa = data?.notify?.whatsappLink || '';
+      notifyLink.href = wa || '#';
+      notifyLink.hidden = !wa;
+    }
+    if (retryBtn) retryBtn.hidden = true;
+    if (syncNote) syncNote.hidden = true;
+    form.hidden = true;
+    success.hidden = false;
+    success.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function showSuccessPending() {
+    if (successMessage) successMessage.textContent = 'Your application is saved on this device, but it was not delivered to the admin. Please try again when the internet connection is back.';
+    if (notifyLink) notifyLink.hidden = true;
+    if (retryBtn) retryBtn.hidden = false;
+    if (syncNote) syncNote.hidden = false;
+    form.hidden = true;
+    success.hidden = false;
+    success.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function deliver(payload) {
+    const api = window.HEAVEN_API_URL;
+    let data;
+    if (api) {
+      const res = await fetch(api, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'submit', ...payload })
+      });
+      data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) throw new Error(data.error || 'Could not submit your application.');
+    } else {
+      const res = await fetch('/api/applications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not submit your application.');
+    }
+    return data;
+  }
 
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!validate()) {
-      const firstInvalid = form.querySelector('.invalid, .f-err:not(:empty)');
-      (firstInvalid?.classList?.contains('f-err') ? firstInvalid.previousElementSibling || firstInvalid : firstInvalid)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const firstInvalid = form.querySelector('.invalid, .field-error:not(:empty)');
+      (firstInvalid?.classList?.contains('field-error') ? firstInvalid.parentElement || firstInvalid : firstInvalid)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-    const payload = {
-      name: form.name.value.trim(), number: form.number.value.trim(), age: form.age.value.trim(),
-      email: form.email.value.trim(), experience: form.querySelector('input[name="experience"]:checked')?.value,
-      experienceDetails: expText.value.trim(), more: form.more.value.trim()
-    };
+    latestPayload = payloadFromForm();
     const submitBtn = form.querySelector('.btn-submit');
     const submitText = submitBtn?.querySelector('span');
-    const original = submitText?.textContent || 'Send My Application';
+    const original = submitText?.textContent || 'Send my application';
     if (submitBtn) submitBtn.disabled = true;
     if (submitText) submitText.textContent = 'Sending...';
     try {
-      const api = window.HEAVEN_API_URL;
-      let data;
-      if (api) {
-        const res = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'submit', ...payload }) });
-        data = await res.json().catch(() => ({}));
-        if (!res.ok || data.ok === false) throw new Error(data.error || 'Could not submit your application.');
-      } else {
-        const res = await fetch('/api/applications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not submit your application.');
-      }
-      try { const key = 'heaven-volunteers'; const prev = JSON.parse(localStorage.getItem(key) || '[]'); prev.push({ ...payload, submittedAt: new Date().toISOString(), serverId: data.application?.id }); localStorage.setItem(key, JSON.stringify(prev)); } catch (_) {}
-      form.hidden = true; success.hidden = false;
-      success.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const data = await deliver(latestPayload);
+      removePending(latestPayload.clientId);
+      showSuccessSent(data);
     } catch (err) {
-      try {
-        const key = 'heaven-volunteers'; const prev = JSON.parse(localStorage.getItem(key) || '[]');
-        prev.push({ ...payload, submittedAt: new Date().toISOString(), pendingSync: true }); localStorage.setItem(key, JSON.stringify(prev));
-        showToast('Saved locally on this device. We will sync when connected.');
-        form.hidden = true; success.hidden = false;
-      } catch (_) { showToast(err.message || 'Something went wrong. Please try again.'); }
+      savePending(latestPayload);
+      showSuccessPending();
+      showToast(err.message || 'Saved locally. Please try again.');
     } finally {
       if (submitBtn) submitBtn.disabled = false;
       if (submitText) submitText.textContent = original;
     }
   });
 
+  retryBtn?.addEventListener('click', async () => {
+    if (!latestPayload) return;
+    retryBtn.disabled = true;
+    const original = retryBtn.textContent;
+    retryBtn.textContent = 'Sending again...';
+    try {
+      const data = await deliver(latestPayload);
+      removePending(latestPayload.clientId);
+      showSuccessSent(data);
+      showToast('Application delivered to the admin.');
+    } catch (err) {
+      savePending(latestPayload);
+      showToast(err.message || 'Still not delivered. Please try again later.');
+    } finally {
+      retryBtn.disabled = false;
+      retryBtn.textContent = original;
+    }
+  });
+
   sendAnother?.addEventListener('click', () => {
-    form.reset(); setExpVisible(false); clearAllErrors(); success.hidden = true; form.hidden = false;
+    form.reset();
+    latestPayload = null;
+    setExpVisible(false);
+    clearAllErrors();
+    if (notifyLink) { notifyLink.hidden = true; notifyLink.href = '#'; }
+    if (retryBtn) retryBtn.hidden = true;
+    if (syncNote) syncNote.hidden = true;
+    success.hidden = true;
+    form.hidden = false;
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  form?.querySelectorAll('input, select, textarea').forEach(el => {
+    el.addEventListener('input', () => {
+      clearError(el.id || el.name);
+      el.classList.remove('invalid');
+    });
+    el.addEventListener('change', () => {
+      clearError(el.id || el.name);
+      el.classList.remove('invalid');
+    });
   });
 
   const year = document.getElementById('year');

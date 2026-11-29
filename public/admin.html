@@ -3,71 +3,145 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HEAVEN Admin - Volunteer Applications</title>
+  <meta name="theme-color" content="#071A32">
+  <meta name="description" content="Private HEAVEN volunteer application control center.">
+  <title>HEAVEN — Admin Control Center</title>
   <link rel="icon" href="assets/logo.jpg" type="image/jpeg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="admin.css">
 </head>
 <body>
-  <div class="bg-glow bg-glow-a"></div>
-  <div class="bg-glow bg-glow-b"></div>
-  <header class="topbar">
-    <div class="brand">
-      <img src="assets/logo.jpg" alt="HEAVEN logo" class="logo">
-      <div>
-        <p class="eyebrow">HEAVEN</p>
-        <h1>Volunteer Applications</h1>
-      </div>
-    </div>
-    <div class="topbar-actions">
-      <a href="/" class="btn btn-ghost">View Site</a>
-      <button id="logout-btn" class="btn btn-ghost" hidden>Logout</button>
+  <a class="skip-link" href="#main">Skip to dashboard</a>
+  <div class="admin-bg" aria-hidden="true"><i></i><i></i></div>
+
+  <header class="admin-header">
+    <a class="admin-brand" href="./" aria-label="HEAVEN home">
+      <img src="assets/logo.jpg" alt="HEAVEN logo">
+      <span><strong>HEAVEN</strong><small>Volunteer control room</small></span>
+    </a>
+    <div class="admin-header-actions">
+      <span class="connection" id="connection-status"><i></i><span>Disconnected</span></span>
+      <a class="header-link" href="./">View site</a>
+      <button class="header-link" id="logout-btn" type="button" hidden>Lock</button>
     </div>
   </header>
 
-  <main class="container">
-    <section id="login-panel" class="panel login-panel">
-      <p class="eyebrow">Secure Access</p>
-      <h2>Admin Dashboard</h2>
-      <p class="login-desc">Enter your admin password to view and manage volunteer applications.</p>
-      <form id="login-form" class="login-form">
-        <label class="field">
-          <span>Password</span>
-          <input type="password" id="admin-password" autocomplete="current-password" required placeholder="Enter admin password">
-        </label>
-        <button type="submit" class="btn btn-primary">Open Dashboard</button>
-        <p id="login-error" class="error" role="status"></p>
-      </form>
+  <main id="main" class="admin-main">
+    <section id="login-panel" class="login-shell">
+      <div class="login-card">
+        <div class="login-art">
+          <img src="assets/logo.jpg" alt="HEAVEN logo">
+          <p>Kindness, organized.</p>
+          <span>Private volunteer operations</span>
+        </div>
+        <div class="login-body">
+          <p class="login-kicker">Secure access</p>
+          <h1>HEAVEN admin</h1>
+          <p class="login-desc">Enter the admin password to review volunteer applications, update decisions and send acceptance emails.</p>
+          <form id="login-form" class="login-form">
+            <label class="admin-field">
+              <span>Admin password</span>
+              <div class="password-wrap">
+                <input type="password" id="admin-password" autocomplete="current-password" required placeholder="Enter admin password">
+                <button type="button" id="toggle-password" aria-label="Show password">Show</button>
+              </div>
+            </label>
+            <button type="submit" class="btn btn-primary btn-block">Unlock dashboard</button>
+            <p id="login-error" class="error" role="alert"></p>
+          </form>
+          <p class="login-footnote">Volunteer applications stay private. Nothing here is visible on the public site.</p>
+        </div>
+      </div>
     </section>
 
     <section id="dashboard" hidden>
-      <div class="stats" id="stats"></div>
-      <div class="panel toolbar-panel">
+      <div class="dash-heading">
         <div>
-          <h2>Applications</h2>
-          <p id="config-info" class="muted"></p>
+          <p class="dash-kicker">Volunteer operations</p>
+          <h1>Application control center</h1>
+          <p id="last-updated" class="last-updated">Loading applications...</p>
         </div>
-        <div class="toolbar">
-          <label class="field compact">
-            <span>Status</span>
-            <select id="filter-status">
-              <option value="all">All</option>
-              <option value="pending">Pending</option>
-              <option value="accepted">Accepted</option>
-              <option value="rejected">Rejected</option>
-            </select>
-          </label>
-          <button id="refresh-btn" class="btn btn-ghost">Refresh</button>
+        <div class="dash-heading-actions">
+          <button id="refresh-btn" class="btn btn-ghost" type="button">↻ Refresh</button>
+          <button id="export-btn" class="btn btn-ghost" type="button">↓ Export CSV</button>
         </div>
       </div>
-      <div id="apps-empty" class="panel empty" hidden>No applications yet. When someone submits the form, it will appear here.</div>
-      <div id="apps-list" class="apps-list"></div>
+
+      <div class="stats" id="stats"></div>
+
+      <div class="workspace">
+        <aside class="dash-sidebar" aria-label="Quick views">
+          <p class="side-label">Views</p>
+          <button class="side-item active" type="button" data-view="all"><span>◈</span>All applications<em id="side-all">0</em></button>
+          <button class="side-item" type="button" data-view="pending"><span>◷</span>Pending<em id="side-pending">0</em></button>
+          <button class="side-item" type="button" data-view="accepted"><span>✓</span>Accepted<em id="side-accepted">0</em></button>
+          <button class="side-item" type="button" data-view="rejected"><span>×</span>Rejected<em id="side-rejected">0</em></button>
+          <button class="side-item" type="button" data-view="followup"><span>!</span>Needs follow-up<em id="side-followup">0</em></button>
+          <div class="side-divider"></div>
+          <p class="side-label">Tools</p>
+          <button class="side-item" type="button" id="sidebar-refresh"><span>↻</span>Sync now</button>
+          <button class="side-item" type="button" id="sidebar-export"><span>↓</span>Download CSV</button>
+          <div class="side-note"><strong>Secure session</strong><span>Password is kept only for this browser tab. Lock the dashboard when you finish.</span></div>
+        </aside>
+
+        <div class="dash-content">
+          <div class="panel toolbar-panel">
+            <label class="search-wrap" for="search-input">
+              <span class="search-icon" aria-hidden="true">⌕</span>
+              <input id="search-input" type="search" placeholder="Search name, email, number, city..." autocomplete="off">
+            </label>
+            <div class="toolbar-controls">
+              <label class="admin-field compact">
+                <span>Status</span>
+                <select id="filter-status">
+                  <option value="all">All</option>
+                  <option value="pending">Pending</option>
+                  <option value="accepted">Accepted</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </label>
+              <label class="admin-field compact">
+                <span>Sort</span>
+                <select id="sort-order">
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
+                  <option value="name">Name A–Z</option>
+                </select>
+              </label>
+              <label class="toggle" title="Refresh the list every 60 seconds">
+                <input type="checkbox" id="auto-refresh">
+                <span class="toggle-track" aria-hidden="true"></span>
+                Auto refresh
+              </label>
+            </div>
+          </div>
+
+          <div class="bulk-bar" id="bulk-bar" hidden>
+            <span><strong id="selected-count">0</strong> selected</span>
+            <button type="button" class="btn btn-mini btn-ok" data-bulk="accepted">Accept selected</button>
+            <button type="button" class="btn btn-mini btn-danger" data-bulk="rejected">Reject selected</button>
+            <button type="button" class="btn btn-mini btn-ghost" id="clear-selection">Clear</button>
+          </div>
+
+          <div id="apps-empty" class="panel empty" hidden>No applications match this view yet.</div>
+          <div id="apps-list" class="apps-list"></div>
+        </div>
+      </div>
     </section>
   </main>
 
-  <div id="toast" class="toast" aria-live="polite"></div>
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="detail-drawer" id="detail-drawer" aria-hidden="true" aria-label="Application details">
+    <div class="drawer-head">
+      <div><p>Application details</p><h2 id="drawer-title">Volunteer</h2></div>
+      <button type="button" id="drawer-close" aria-label="Close details">×</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
   <script src="admin.js"></script>
 </body>

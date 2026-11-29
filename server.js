@@ -43,6 +43,20 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_applications_submittedAt ON applications(submittedAt DESC);
 `);
 
+// Add newer volunteer-profile columns without changing or deleting existing rows.
+const EXTRA_COLUMNS = {
+  city: 'TEXT NOT NULL DEFAULT \'\'',
+  availability: 'TEXT NOT NULL DEFAULT \'\'',
+  hearAbout: 'TEXT NOT NULL DEFAULT \'\'',
+  skills: 'TEXT NOT NULL DEFAULT \'\'',
+  contactPreference: 'TEXT NOT NULL DEFAULT \'\'',
+  consent: 'TEXT NOT NULL DEFAULT \'\''
+};
+const existingColumns = new Set(db.prepare('PRAGMA table_info(applications)').all().map(r => r.name));
+Object.entries(EXTRA_COLUMNS).forEach(([column, definition]) => {
+  if (!existingColumns.has(column)) db.exec(`ALTER TABLE applications ADD COLUMN ${column} ${definition}`);
+});
+
 function rowToApp(row) {
   if (!row) return null;
   return { ...row, age: Number(row.age) };
@@ -124,6 +138,13 @@ function validatePayload(body) {
   const experience = clean(body.experience);
   const experienceDetails = clean(body.experienceDetails);
   const more = clean(body.more);
+  const city = clean(body.city);
+  const availability = clean(body.availability);
+  const hearAbout = clean(body.hearAbout);
+  const consent = clean(body.consent);
+  const skillsRaw = Array.isArray(body.skills) ? body.skills.map(clean).filter(Boolean) : clean(body.skills).split(',').map(s => s.trim()).filter(Boolean);
+  const skills = [...new Set(skillsRaw)].join(', ');
+  const contactPreference = clean(body.contactPreference);
 
   if (!name) errors.name = 'Name is required.';
   if (!number) errors.number = 'Number is required.';
@@ -133,13 +154,17 @@ function validatePayload(body) {
   else if (!Number.isInteger(age) || age < 10 || age > 100) errors.age = 'Age must be 10-100.';
   if (!email) errors.email = 'Email is required.';
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Invalid email.';
+  if (!city) errors.city = 'City or area is required.';
+  if (!availability) errors.availability = 'Availability is required.';
+  if (!contactPreference) errors.contactPreference = 'Contact preference is required.';
+  if (consent !== 'yes') errors.consent = 'Consent is required.';
   if (!['yes', 'no'].includes(experience)) errors.experience = 'Experience is required.';
   if (experience === 'yes' && !experienceDetails) errors.experienceDetails = 'Experience details required.';
 
   return {
     ok: Object.keys(errors).length === 0,
     errors,
-    data: { name, number, age, email, experience, experienceDetails, more }
+    data: { name, number, age, email, experience, experienceDetails, more, city, availability, hearAbout, skills, contactPreference, consent }
   };
 }
 
@@ -150,16 +175,55 @@ function auth(req, res, next) {
   next();
 }
 
+function extraFromMore_(app) {
+  const result = { message: '', city: '', availability: '', hearAbout: '', skills: '', contactPreference: '', consent: '' };
+  const map = {
+    'about me': 'message', 'message': 'message', 'more about them': 'message',
+    'city / area': 'city', 'city': 'city', 'availability': 'availability',
+    'heard about us': 'hearAbout', 'skills': 'skills',
+    'preferred contact': 'contactPreference', 'contact preference': 'contactPreference',
+    'consent': 'consent'
+  };
+  const loose = [];
+  String(app.more || '').split(/\r?\n/).forEach(line => {
+    const trimmed = String(line).trim();
+    if (!trimmed) return;
+    const idx = trimmed.indexOf(':');
+    if (idx > 0) {
+      const key = trimmed.slice(0, idx).trim().toLowerCase();
+      const value = trimmed.slice(idx + 1).trim();
+      const target = map[key];
+      if (target) { if (!result[target]) result[target] = value; return; }
+    }
+    loose.push(trimmed);
+  });
+  if (!result.message) result.message = loose.join('\n') || String(app.more || '');
+  return result;
+}
+
 function formatDetails(app) {
+  const x = {
+    message: app.message || extraFromMore_(app).message,
+    city: app.city || extraFromMore_(app).city,
+    availability: app.availability || extraFromMore_(app).availability,
+    hearAbout: app.hearAbout || extraFromMore_(app).hearAbout,
+    skills: app.skills || extraFromMore_(app).skills,
+    contactPreference: app.contactPreference || extraFromMore_(app).contactPreference
+  };
   return [
     `HEAVEN Volunteer Application`,
     `Name: ${app.name}`,
     `Number: ${app.number}`,
     `Age: ${app.age}`,
     `Email: ${app.email}`,
+    `City / area: ${x.city || '-'}`,
+    `Availability: ${x.availability || '-'}`,
+    `Preferred contact: ${x.contactPreference || '-'}`,
+    `Skills: ${x.skills || '-'}`,
+    `Heard about us: ${x.hearAbout || '-'}`,
     `Experience: ${app.experience === 'yes' ? 'Yes' : 'No'}`,
     `Experience details: ${app.experience === 'yes' ? (app.experienceDetails || '-') : '-'}`,
-    `More about them: ${app.more || '-'}`,
+    `About them: ${x.message || '-'}`,
     `Submitted: ${app.submittedAt}`,
     `Status: ${app.status}`,
     `ID: ${app.id}`
@@ -186,7 +250,7 @@ async function sendAcceptanceEmail(app) {
   const text = `Hi ${app.name},\n\nWe are so happy that you were willing to help us, and we are excited to tell you that we accepted you as a part of our HEAVEN family.\n\nWe will contact you on your number (${app.number}) as soon as you see this message to tell you more details.\n\nThank you for your kind heart and for wanting to make people smile.\n\nWith love,\nHEAVEN Team`;
   const html = `
     <div style="font-family:Arial,sans-serif;line-height:1.7;color:#18324a;max-width:640px;margin:0 auto;padding:24px">
-      <h2 style="color:#1f7fb0;margin-bottom:8px">Welcome to HEAVEN ✨</h2>
+      <h2 style="color:#071a32;margin-bottom:8px">Welcome to HEAVEN ✨</h2>
       <p>Hi ${escapeHtml(app.name)},</p>
       <p>We are so happy that you were willing to help us, and we are excited to tell you that we accepted you as a part of our <strong>HEAVEN family</strong>.</p>
       <p>We will contact you on your number <strong>${escapeHtml(app.number)}</strong> as soon as you see this message to tell you more details.</p>
@@ -219,8 +283,8 @@ app.post('/api/applications', rateLimitSubmit, (req, res) => {
   };
 
   db.prepare(`INSERT INTO applications
-    (id,name,number,age,email,experience,experienceDetails,more,status,submittedAt,updatedAt,acceptedAt,rejectedAt,acceptanceEmailSentAt,acceptanceEmailError)
-    VALUES (@id,@name,@number,@age,@email,@experience,@experienceDetails,@more,@status,@submittedAt,@updatedAt,@acceptedAt,@rejectedAt,@acceptanceEmailSentAt,@acceptanceEmailError)`
+    (id,name,number,age,email,experience,experienceDetails,more,city,availability,hearAbout,skills,contactPreference,consent,status,submittedAt,updatedAt,acceptedAt,rejectedAt,acceptanceEmailSentAt,acceptanceEmailError)
+    VALUES (@id,@name,@number,@age,@email,@experience,@experienceDetails,@more,@city,@availability,@hearAbout,@skills,@contactPreference,@consent,@status,@submittedAt,@updatedAt,@acceptedAt,@rejectedAt,@acceptanceEmailSentAt,@acceptanceEmailError)`
   ).run(appEntry);
 
   const waLink = waLinkForApp(appEntry);

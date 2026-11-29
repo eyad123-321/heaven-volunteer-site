@@ -17,7 +17,8 @@
  */
 
 const SHEET_NAME = 'Applications';
-const HEADERS = ['id','name','number','age','email','experience','experienceDetails','more','status','submittedAt','updatedAt','acceptedAt','rejectedAt','acceptanceEmailSentAt','acceptanceEmailError'];
+// The first 15 columns are the original history. New fields are appended so existing rows are never changed.
+const HEADERS = ['id','name','number','age','email','experience','experienceDetails','more','status','submittedAt','updatedAt','acceptedAt','rejectedAt','acceptanceEmailSentAt','acceptanceEmailError','city','availability','hearAbout','skills','contactPreference','consent'];
 
 function getSpreadsheet_() {
   const props = PropertiesService.getScriptProperties();
@@ -41,34 +42,36 @@ function getSpreadsheet_() {
   return created;
 }
 
+function ensureHeaders_(sheet) {
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(HEADERS);
+    sheet.setFrozenRows(1);
+    return;
+  }
+  const width = Math.max(sheet.getLastColumn(), HEADERS.length);
+  const current = sheet.getRange(1, 1, 1, width).getValues()[0].map(v => String(v || '').trim());
+  const missing = HEADERS.filter(h => !current.includes(h));
+  if (missing.length) {
+    let col = Math.max(sheet.getLastColumn(), current.filter(Boolean).length) + 1;
+    missing.forEach(h => { sheet.getRange(1, col++).setValue(h); });
+  }
+  sheet.setFrozenRows(1);
+}
+
 function setup() {
   const ss = getSpreadsheet_();
   let sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(HEADERS);
-    sheet.setFrozenRows(1);
-  } else {
-    const current = sheet.getRange(1, 1, 1, HEADERS.length).getValues()[0];
-    const same = HEADERS.every((h, i) => String(current[i] || '') === h);
-    if (!same && sheet.getLastRow() === 0) sheet.appendRow(HEADERS);
-  }
+  ensureHeaders_(sheet);
   PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId());
-  return 'OK. Sheet URL: ' + ss.getUrl();
+  return 'OK. Sheet URL: ' + ss.getUrl() + ' · Columns: ' + HEADERS.length;
 }
 
 function getSheet_() {
   const ss = getSpreadsheet_();
   let sheet = ss.getSheetByName(SHEET_NAME);
-  if (!sheet) {
-    sheet = ss.insertSheet(SHEET_NAME);
-    sheet.appendRow(HEADERS);
-    sheet.setFrozenRows(1);
-  }
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(HEADERS);
-    sheet.setFrozenRows(1);
-  }
+  if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
+  ensureHeaders_(sheet);
   return sheet;
 }
 
@@ -98,6 +101,11 @@ function parseBody_(e) {
 
 function clean_(v) { return typeof v === 'string' ? v.trim() : (v == null ? '' : String(v).trim()); }
 
+function cleanList_(v) {
+  const arr = Array.isArray(v) ? v : String(v || '').split(',');
+  return [...new Set(arr.map(clean_).filter(Boolean))].join(', ');
+}
+
 function validate_(body) {
   const errors = {};
   const name = clean_(body.name);
@@ -107,6 +115,12 @@ function validate_(body) {
   const experience = clean_(body.experience);
   const experienceDetails = clean_(body.experienceDetails);
   const more = clean_(body.more);
+  const city = clean_(body.city);
+  const availability = clean_(body.availability);
+  const hearAbout = clean_(body.hearAbout);
+  const skills = cleanList_(body.skills);
+  const contactPreference = clean_(body.contactPreference);
+  const consent = clean_(body.consent);
   if (!name) errors.name = 'Name is required.';
   if (!number) errors.number = 'Number is required.';
   else if (!/^[0-9+\-\s()]{7,20}$/.test(number)) errors.number = 'Invalid number.';
@@ -117,7 +131,16 @@ function validate_(body) {
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Invalid email.';
   if (!['yes', 'no'].includes(experience)) errors.experience = 'Experience is required.';
   if (experience === 'yes' && !experienceDetails) errors.experienceDetails = 'Experience details required.';
-  return { ok: Object.keys(errors).length === 0, errors, data: { name, number, age, email, experience, experienceDetails: experience === 'yes' ? experienceDetails : '', more } };
+  // New questions are enforced in the browser. Keeping them optional here protects older cached forms.
+  return {
+    ok: Object.keys(errors).length === 0,
+    errors,
+    data: {
+      name, number, age, email,
+      experience, experienceDetails: experience === 'yes' ? experienceDetails : '', more,
+      city, availability, hearAbout, skills, contactPreference, consent
+    }
+  };
 }
 
 function rowsToObjects_(values) {
@@ -142,16 +165,61 @@ function objectToRow_(obj) {
   return HEADERS.map(h => obj[h] == null ? '' : obj[h]);
 }
 
+function extraFromMore_(app) {
+  const result = { message: '', city: '', availability: '', hearAbout: '', skills: '', contactPreference: '', consent: '' };
+  const map = {
+    'about me': 'message', 'message': 'message', 'more about them': 'message',
+    'city / area': 'city', 'city': 'city', 'availability': 'availability',
+    'heard about us': 'hearAbout', 'skills': 'skills',
+    'preferred contact': 'contactPreference', 'contact preference': 'contactPreference',
+    'consent': 'consent'
+  };
+  const loose = [];
+  String(app.more || '').split(/\r?\n/).forEach(line => {
+    const trimmed = String(line).trim();
+    if (!trimmed) return;
+    const idx = trimmed.indexOf(':');
+    if (idx > 0) {
+      const key = trimmed.slice(0, idx).trim().toLowerCase();
+      const value = trimmed.slice(idx + 1).trim();
+      const target = map[key];
+      if (target) { if (!result[target]) result[target] = value; return; }
+    }
+    loose.push(trimmed);
+  });
+  if (!result.message) result.message = loose.join('\n') || String(app.more || '');
+  return result;
+}
+
+function appExtra_(app) {
+  const parsed = extraFromMore_(app);
+  return {
+    message: app.message || parsed.message,
+    city: app.city || parsed.city,
+    availability: app.availability || parsed.availability,
+    hearAbout: app.hearAbout || parsed.hearAbout,
+    skills: app.skills || parsed.skills,
+    contactPreference: app.contactPreference || parsed.contactPreference,
+    consent: app.consent || parsed.consent
+  };
+}
+
 function formatDetails_(app) {
+  const x = appExtra_(app);
   return [
     'HEAVEN Volunteer Application',
     'Name: ' + app.name,
     'Number: ' + app.number,
     'Age: ' + app.age,
     'Email: ' + app.email,
+    'City / area: ' + (x.city || '-'),
+    'Availability: ' + (x.availability || '-'),
+    'Preferred contact: ' + (x.contactPreference || '-'),
+    'Skills: ' + (x.skills || '-'),
+    'Heard about us: ' + (x.hearAbout || '-'),
     'Experience: ' + (app.experience === 'yes' ? 'Yes' : 'No'),
     'Experience details: ' + (app.experience === 'yes' ? (app.experienceDetails || '-') : '-'),
-    'More about them: ' + (app.more || '-'),
+    'About them: ' + (x.message || '-'),
     'Submitted: ' + app.submittedAt,
     'Status: ' + app.status,
     'ID: ' + app.id
@@ -175,7 +243,7 @@ function sendAcceptanceEmail_(app) {
   const subject = 'Welcome to HEAVEN - You are accepted!';
   const body = `Hi ${app.name},\n\nWe are so happy that you were willing to help us, and we are excited to tell you that we accepted you as a part of our HEAVEN family.\n\nWe will contact you on your number (${app.number}) as soon as you see this message to tell you more details.\n\nThank you for your kind heart and for wanting to make people smile.\n\nWith love,\nHEAVEN Team`;
   const html = `<div style="font-family:Arial,sans-serif;line-height:1.7;color:#18324a;max-width:640px;margin:0 auto;padding:24px">
-    <h2 style="color:#2E7259;margin-bottom:8px">Welcome to HEAVEN</h2>
+    <h2 style="color:#071A32;margin-bottom:8px">Welcome to HEAVEN</h2>
     <p>Hi ${escapeHtml_(app.name)},</p>
     <p>We are so happy that you were willing to help us, and we are excited to tell you that we accepted you as a part of our <strong>HEAVEN family</strong>.</p>
     <p>We will contact you on your number <strong>${escapeHtml_(app.number)}</strong> as soon as you see this message to tell you more details.</p>
