@@ -198,8 +198,9 @@
   }
 
   function needsFollowUp(app) {
-    if (app.acceptanceEmailError) return true;
+    if (app.acceptanceEmailError || app.rejectionEmailError) return true;
     if (app.status === 'accepted' && !app.acceptanceEmailSentAt) return true;
+    if (app.status === 'rejected' && !app.rejectionEmailSentAt) return true;
     if (app.status === 'pending' && app.submittedAt && Date.now() - new Date(app.submittedAt).getTime() > 2 * 86400000) return true;
     return false;
   }
@@ -257,10 +258,21 @@
   }
 
   function emailNote(app) {
-    if (app.status !== 'accepted') return '';
-    if (app.acceptanceEmailSentAt) return `<div class="email-note ok">✓ Acceptance email sent ${escapeHtml(fmtDate(app.acceptanceEmailSentAt))}</div>`;
-    if (app.acceptanceEmailError) return `<div class="email-note bad">⚠ Email failed: ${escapeHtml(app.acceptanceEmailError)}</div>`;
-    return '<div class="email-note">Accepted. Acceptance email not sent yet.</div>';
+    if (app.status === 'accepted') {
+      if (app.acceptanceEmailSentAt) return `<div class="email-note ok">✓ Acceptance email sent ${escapeHtml(fmtDate(app.acceptanceEmailSentAt))}</div>`;
+      if (app.acceptanceEmailError) return `<div class="email-note bad">⚠ Email failed: ${escapeHtml(app.acceptanceEmailError)}</div>`;
+      return '<div class="email-note">Accepted. Acceptance email not sent yet.</div>';
+    }
+    if (app.status === 'rejected') {
+      if (app.rejectionEmailSentAt) return `<div class="email-note ok">✓ Rejection email sent ${escapeHtml(fmtDate(app.rejectionEmailSentAt))}</div>`;
+      if (app.rejectionEmailError) return `<div class="email-note bad">⚠ Email failed: ${escapeHtml(app.rejectionEmailError)}</div>`;
+      return '<div class="email-note">Rejected. Rejection email not sent yet — older records may need a manual resend after redeploy.</div>';
+    }
+    return '';
+  }
+
+  function resendLabel(app) {
+    return app.status === 'rejected' ? 'Resend rejection email' : 'Resend acceptance email';
   }
 
   function appCard(app) {
@@ -300,7 +312,7 @@
         <button class="btn btn-ok" type="button" data-action="accept" ${status === 'accepted' ? 'disabled' : ''}>Accept + send email</button>
         <button class="btn btn-danger" type="button" data-action="reject" ${status === 'rejected' ? 'disabled' : ''}>Reject</button>
         <button class="btn btn-ghost" type="button" data-action="pending" ${status === 'pending' ? 'disabled' : ''}>Mark pending</button>
-        ${status === 'accepted' ? '<button class="btn btn-ghost" type="button" data-action="resend">Resend email</button>' : ''}
+        ${['accepted', 'rejected'].includes(status) ? `<button class="btn btn-ghost" type="button" data-action="resend">${resendLabel(app)}</button>` : ''}
       </div>
     </article>`;
   }
@@ -465,8 +477,10 @@
       if (idx !== -1) apps[idx] = data.application || apps[idx];
       if (status === 'accepted') {
         showToast(data.emailSent ? 'Accepted. Acceptance email sent.' : `Accepted, but email failed: ${data.emailError || 'check Gmail config'}`);
+      } else if (status === 'rejected') {
+        showToast(data.emailSent ? 'Rejected. Rejection email sent.' : `Rejected, but email failed: ${data.emailError || 'check Gmail config'}`);
       } else {
-        showToast(`Application marked ${status}.`);
+        showToast('Application marked pending.');
       }
       render();
       if (drawerId === id) openDrawer(id);
@@ -549,7 +563,7 @@
           <button class="btn btn-ok" type="button" data-action="accept" ${app.status === 'accepted' ? 'disabled' : ''}>Accept + send email</button>
           <button class="btn btn-danger" type="button" data-action="reject" ${app.status === 'rejected' ? 'disabled' : ''}>Reject</button>
           <button class="btn btn-ghost" type="button" data-action="pending" ${app.status === 'pending' ? 'disabled' : ''}>Mark pending</button>
-          ${app.status === 'accepted' ? '<button class="btn btn-ghost" type="button" data-action="resend">Resend acceptance email</button>' : ''}
+          ${['accepted', 'rejected'].includes(app.status) ? `<button class="btn btn-ghost" type="button" data-action="resend">${resendLabel(app)}</button>` : ''}
         </div>
       </div>`;
     el.drawerBackdrop.hidden = false;
@@ -587,12 +601,14 @@
     if (action === 'resend') {
       btn.disabled = true;
       try {
-        const data = await api('resendEmail', { id });
+        const type = app.status === 'rejected' ? 'rejection' : 'acceptance';
+        const data = await api('resendEmail', { id, type });
         const idx = apps.findIndex(a => a.id === id);
         if (idx !== -1) apps[idx] = data.application || apps[idx];
         render();
         if (drawerId === id) openDrawer(id);
-        showToast('Acceptance email sent again.');
+        const label = type === 'rejection' ? 'Rejection' : 'Acceptance';
+        showToast(`${label} email sent again.`);
       } catch (err) { showToast(err.message || 'Could not resend email.'); }
       finally { btn.disabled = false; }
     }

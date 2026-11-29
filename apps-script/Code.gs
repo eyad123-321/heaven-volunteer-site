@@ -18,7 +18,7 @@
 
 const SHEET_NAME = 'Applications';
 // The first 15 columns are the original history. New fields are appended so existing rows are never changed.
-const HEADERS = ['id','name','number','age','email','experience','experienceDetails','more','status','submittedAt','updatedAt','acceptedAt','rejectedAt','acceptanceEmailSentAt','acceptanceEmailError','city','availability','hearAbout','skills','contactPreference','consent'];
+const HEADERS = ['id','name','number','age','email','experience','experienceDetails','more','status','submittedAt','updatedAt','acceptedAt','rejectedAt','acceptanceEmailSentAt','acceptanceEmailError','city','availability','hearAbout','skills','contactPreference','consent','rejectionEmailSentAt','rejectionEmailError'];
 
 function getSpreadsheet_() {
   const props = PropertiesService.getScriptProperties();
@@ -239,22 +239,103 @@ function requireAdmin_(body) {
   return { ok: true, cfg };
 }
 
-function sendAcceptanceEmail_(app) {
-  const subject = 'Welcome to HEAVEN - You are accepted!';
-  const body = `Hi ${app.name},\n\nWe are so happy that you were willing to help us, and we are excited to tell you that we accepted you as a part of our HEAVEN family.\n\nWe will contact you on your number (${app.number}) as soon as you see this message to tell you more details.\n\nThank you for your kind heart and for wanting to make people smile.\n\nWith love,\nHEAVEN Team`;
-  const html = `<div style="font-family:Arial,sans-serif;line-height:1.7;color:#18324a;max-width:640px;margin:0 auto;padding:24px">
-    <h2 style="color:#071A32;margin-bottom:8px">Welcome to HEAVEN</h2>
-    <p>Hi ${escapeHtml_(app.name)},</p>
-    <p>We are so happy that you were willing to help us, and we are excited to tell you that we accepted you as a part of our <strong>HEAVEN family</strong>.</p>
-    <p>We will contact you on your number <strong>${escapeHtml_(app.number)}</strong> as soon as you see this message to tell you more details.</p>
-    <p>Thank you for your kind heart and for wanting to make people smile.</p>
-    <p style="margin-top:24px">With love,<br><strong>HEAVEN Team</strong></p>
-  </div>`;
-  GmailApp.sendEmail(app.email, subject, body, { htmlBody: html, name: 'HEAVEN' });
-}
-
 function escapeHtml_(str) {
   return String(str || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function emailShell_(preheader, content) {
+  return '<div style="margin:0;padding:0;background:#f4f6f8;">'
+    + '<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">' + escapeHtml_(preheader) + '</div>'
+    + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:32px 12px;">'
+    + '<tr><td align="center">'
+    + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 12px 34px rgba(7,26,50,0.08);font-family:Arial,Helvetica,sans-serif;color:#0b2035;">'
+    + '<tr><td style="background:#071a32;padding:30px 34px;text-align:center;">'
+    + '<img src="https://eyad123-321.github.io/heaven-volunteer-site/assets/logo.jpg" alt="HEAVEN" width="72" height="72" style="width:72px;height:72px;border-radius:50%;border:3px solid #f2c46b;display:block;margin:0 auto 12px;">'
+    + '<div style="color:#ffffff;font-family:Georgia,serif;font-size:24px;letter-spacing:2px;">HEAVEN</div>'
+    + '<div style="color:#f2c46b;font-size:11px;letter-spacing:2px;text-transform:uppercase;margin-top:4px;">Volunteer Family</div>'
+    + '</td></tr>'
+    + '<tr><td style="padding:34px;line-height:1.75;font-size:15px;">' + content + '</td></tr>'
+    + '<tr><td style="background:#071a32;padding:22px 34px;text-align:center;color:rgba(255,255,255,0.6);font-size:12px;line-height:1.7;">'
+    + 'With love,<br><strong style="color:#f2c46b;font-size:14px;">The HEAVEN Team</strong>'
+    + '<div style="margin-top:12px;font-size:11px;">Questions? Message us on WhatsApp: <a href="https://wa.me/201223572301" style="color:#4fb3ee;text-decoration:none;">01223572301</a></div>'
+    + '<div style="margin-top:4px;font-size:10px;color:rgba(255,255,255,0.32);">Small acts of kindness. Big moments of happiness.</div>'
+    + '</td></tr>'
+    + '</table></td></tr></table></div>';
+}
+
+function stepHtml_(num, title, text) {
+  return '<div style="margin:0 0 14px;padding:14px 16px;background:#f7f9fc;border-left:3px solid #2479c9;border-radius:8px;">'
+    + '<div style="font-weight:700;color:#071a32;font-size:14px;">' + num + '. ' + escapeHtml_(title) + '</div>'
+    + '<div style="color:#35506a;font-size:13px;margin-top:4px;">' + escapeHtml_(text) + '</div></div>';
+}
+
+function sendAcceptanceEmail_(app) {
+  const name = clean_(app.name) || 'there';
+  const subject = 'Welcome to the HEAVEN family 💙';
+  const body = [
+    'Dear ' + name + ',',
+    '',
+    'Thank you for applying to volunteer with HEAVEN. We read your application with care, and we are delighted to tell you that you have been accepted into our volunteer family.',
+    '',
+    'What happens next:',
+    '1. We will contact you on ' + (app.number || 'your number') + ' through your preferred method (' + (app.contactPreference || 'the method you chose') + ') to introduce ourselves and answer any questions.',
+    '2. Together, we will find the role and visit times that fit your availability and the kind of help you feel drawn to.',
+    '3. Before your first visit, we will share all the details you need — where to go, who to meet and what to expect.',
+    '',
+    'A small reminder: you do not need to be perfect. Bring your kindness, your patience and an open heart — that is more than enough.',
+    '',
+    'If you have any questions before we speak, message us on WhatsApp: 01223572301.',
+    '',
+    'With love,',
+    'The HEAVEN Team'
+  ].join('\n');
+
+  const content = '<p style="margin:0 0 18px;font-size:16px;color:#071a32;font-weight:700;">Welcome to the family, ' + escapeHtml_(name) + ' 💙</p>'
+    + '<p style="margin:0 0 16px;">Thank you for applying to volunteer with HEAVEN. We read your application with care, and we are <strong>delighted to tell you that you have been accepted</strong> into our volunteer family.</p>'
+    + '<div style="background:#fff8ea;border:1px solid #f2c46b;border-radius:10px;padding:14px 16px;margin:0 0 22px;color:#7a5a15;font-size:13px;">✨ Your kindness is exactly what the people we visit need most.</div>'
+    + '<h3 style="color:#071a32;font-size:15px;margin:0 0 12px;">What happens next</h3>'
+    + stepHtml_(1, 'We will contact you', 'On ' + clean_(app.number || 'your number') + ' via ' + clean_(app.contactPreference || 'your preferred method') + ', to introduce ourselves and answer anything on your mind.')
+    + stepHtml_(2, 'We will find your fit', 'Together we will choose a role and visit times that respect your availability and the kind of help you enjoy.')
+    + stepHtml_(3, 'Your first visit', 'We will send you everything you need — location, who to meet and what to expect — so you can arrive with confidence.')
+    + '<p style="margin:22px 0 0;color:#35506a;font-size:13px;">A small reminder: you do not need to be perfect. Bring your kindness, your patience and an open heart — that is more than enough.</p>'
+    + '<p style="margin:16px 0 0;color:#35506a;font-size:13px;">Questions before we speak? Message us on WhatsApp: <a href="https://wa.me/201223572301" style="color:#2479c9;text-decoration:none;">01223572301</a>.</p>';
+
+  GmailApp.sendEmail(app.email, subject, body, { htmlBody: emailShell_('You are in — welcome to the HEAVEN family.', content), name: 'HEAVEN' });
+}
+
+function sendRejectionEmail_(app) {
+  const name = clean_(app.name) || 'there';
+  const subject = 'An update on your HEAVEN volunteer application';
+  const body = [
+    'Dear ' + name + ',',
+    '',
+    'Thank you for taking the time to apply to volunteer with HEAVEN. We genuinely read every application with care, and we want to be honest and respectful with you about our decision.',
+    '',
+    'Unfortunately, we are not able to offer you a place in the team at this time. This is not a judgement of your character or your kindness. It usually comes down to practical limits — the number of volunteers we can currently coordinate, timing, or the specific roles available right now.',
+    '',
+    'Please know that this does not erase the value of what you offered. A kind heart is always welcome in our wider community, and circumstances can change. We would be glad for you to apply again in the future or simply stay in touch.',
+    '',
+    'If you would like to ask anything, or if you would like us to keep you in mind for a future opening, message us on WhatsApp: 01223572301. We read every message.',
+    '',
+    'Thank you again for your generosity and for wanting to make someone smile.',
+    '',
+    'With love,',
+    'The HEAVEN Team'
+  ].join('\n');
+
+  const content = '<p style="margin:0 0 18px;font-size:16px;color:#071a32;font-weight:700;">Dear ' + escapeHtml_(name) + ',</p>'
+    + '<p style="margin:0 0 16px;">Thank you for taking the time to apply to volunteer with HEAVEN. We genuinely read every application with care, and we want to be honest and respectful with you about our decision.</p>'
+    + '<div style="background:#f7f9fc;border-left:3px solid #6a8095;border-radius:8px;padding:16px 18px;margin:0 0 20px;">'
+    + '<strong style="color:#071a32;font-size:14px;">Unfortunately, we are not able to offer you a place at this time.</strong>'
+    + '<div style="color:#35506a;font-size:13px;margin-top:6px;">This is not a judgement of your character or your kindness. It usually comes down to practical limits — team capacity, timing, or the specific roles available right now.</div>'
+    + '</div>'
+    + '<p style="margin:0 0 14px;">Please know that this does not erase the value of what you offered. A kind heart is always welcome in our wider community, and circumstances can change. We would be glad for you to apply again in the future.</p>'
+    + '<h3 style="color:#071a32;font-size:15px;margin:20px 0 12px;">If you would like to stay in touch</h3>'
+    + stepHtml_(1, 'Message us on WhatsApp', 'Ask us anything, or let us know you would like to be considered for a future opening: 01223572301.')
+    + stepHtml_(2, 'Apply again anytime', 'When your circumstances or availability change, we would be happy to read a new application from you.')
+    + '<p style="margin:22px 0 0;color:#35506a;font-size:13px;">Thank you again for your generosity and for wanting to make someone smile.</p>';
+
+  GmailApp.sendEmail(app.email, subject, body, { htmlBody: emailShell_('Thank you for applying — an update from HEAVEN.', content), name: 'HEAVEN' });
 }
 
 function handleSubmit_(body) {
@@ -270,7 +351,9 @@ function handleSubmit_(body) {
     acceptedAt: '',
     rejectedAt: '',
     acceptanceEmailSentAt: '',
-    acceptanceEmailError: ''
+    acceptanceEmailError: '',
+    rejectionEmailSentAt: '',
+    rejectionEmailError: ''
   };
   const sheet = getSheet_();
   sheet.appendRow(objectToRow_(app));
@@ -306,8 +389,9 @@ function handleSetStatus_(body) {
   if (status === 'accepted') app.acceptedAt = app.acceptedAt || new Date().toISOString();
   if (status === 'rejected') app.rejectedAt = app.rejectedAt || new Date().toISOString();
   if (status === 'pending') { app.acceptedAt = ''; app.rejectedAt = ''; }
-  let emailSent = false, emailError = null;
+  let emailSent = false, emailError = null, emailType = '';
   if (status === 'accepted') {
+    emailType = 'acceptance';
     try {
       sendAcceptanceEmail_(app);
       emailSent = true;
@@ -317,9 +401,20 @@ function handleSetStatus_(body) {
       emailError = err.message || String(err);
       app.acceptanceEmailError = emailError;
     }
+  } else if (status === 'rejected') {
+    emailType = 'rejection';
+    try {
+      sendRejectionEmail_(app);
+      emailSent = true;
+      app.rejectionEmailSentAt = new Date().toISOString();
+      app.rejectionEmailError = '';
+    } catch (err) {
+      emailError = err.message || String(err);
+      app.rejectionEmailError = emailError;
+    }
   }
   sheet.getRange(row, 1, 1, HEADERS.length).setValues([objectToRow_(app)]);
-  return json_({ ok: true, application: { ...app, whatsappLink: waLinkForApp_(app, auth.cfg.whatsappNumber) }, emailSent, emailError });
+  return json_({ ok: true, application: { ...app, whatsappLink: waLinkForApp_(app, auth.cfg.whatsappNumber) }, emailSent, emailError, emailType });
 }
 
 function handleResendEmail_(body) {
@@ -333,18 +428,26 @@ function handleResendEmail_(body) {
   const app = {};
   HEADERS.forEach((h,i) => app[h] = values[i]);
   app.age = Number(app.age);
+  const requested = clean_(body.type);
+  const emailType = requested === 'acceptance' || requested === 'rejection'
+    ? requested
+    : (app.status === 'rejected' ? 'rejection' : 'acceptance');
   try {
-    sendAcceptanceEmail_(app);
-    app.acceptanceEmailSentAt = new Date().toISOString();
-    app.acceptanceEmailError = '';
+    if (emailType === 'rejection') sendRejectionEmail_(app);
+    else sendAcceptanceEmail_(app);
+    const sentAtKey = emailType === 'rejection' ? 'rejectionEmailSentAt' : 'acceptanceEmailSentAt';
+    const errorKey = emailType === 'rejection' ? 'rejectionEmailError' : 'acceptanceEmailError';
+    app[sentAtKey] = new Date().toISOString();
+    app[errorKey] = '';
     app.updatedAt = new Date().toISOString();
     sheet.getRange(row, 1, 1, HEADERS.length).setValues([objectToRow_(app)]);
-    return json_({ ok: true, application: { ...app, whatsappLink: waLinkForApp_(app, auth.cfg.whatsappNumber) } });
+    return json_({ ok: true, emailType, application: { ...app, whatsappLink: waLinkForApp_(app, auth.cfg.whatsappNumber) } });
   } catch (err) {
-    app.acceptanceEmailError = err.message || String(err);
+    const errorKey = emailType === 'rejection' ? 'rejectionEmailError' : 'acceptanceEmailError';
+    app[errorKey] = err.message || String(err);
     app.updatedAt = new Date().toISOString();
     sheet.getRange(row, 1, 1, HEADERS.length).setValues([objectToRow_(app)]);
-    return json_({ ok: false, error: app.acceptanceEmailError });
+    return json_({ ok: false, error: app[errorKey] });
   }
 }
 
