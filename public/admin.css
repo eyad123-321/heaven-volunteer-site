@@ -224,6 +224,20 @@ button { cursor: pointer; }
 .detail-actions { display: grid; gap: 0.55rem; }
 .detail-actions .btn { width: 100%; }
 
+/* Floating WhatsApp support */
+.support-fab {
+  position: fixed; right: 1.25rem; bottom: max(1.25rem, env(safe-area-inset-bottom)); z-index: 80;
+  display: inline-flex; align-items: center; gap: 0.6rem; max-width: calc(100vw - 2rem);
+  padding: 0.5rem 1rem 0.5rem 0.5rem; border-radius: 999px;
+  background: #25d366; color: #052e18; font-weight: 800; font-size: 0.8rem;
+  box-shadow: 0 16px 38px rgba(6, 120, 64, 0.28), 0 0 0 5px rgba(37, 211, 102, 0.1);
+  transition: transform 0.3s, box-shadow 0.3s, background 0.3s;
+}
+.support-fab:hover { transform: translateY(-3px); background: #2ee677; box-shadow: 0 20px 46px rgba(6, 120, 64, 0.36), 0 0 0 7px rgba(37, 211, 102, 0.14); }
+.support-fab:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+.support-fab-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,0.85); font-size: 1.1rem; flex: 0 0 34px; }
+.support-fab-label { white-space: nowrap; }
+
 /* Toast */
 .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%) translateY(14px); z-index: 90; max-width: calc(100vw - 2rem); padding: 0.85rem 1.4rem; border-radius: 999px; background: var(--navy); color: #fff; font-size: 0.86rem; font-weight: 700; text-align: center; box-shadow: var(--shadow-lg); opacity: 0; pointer-events: none; transition: opacity 0.3s, transform 0.3s; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -246,6 +260,10 @@ button { cursor: pointer; }
   .admin-header { padding: 0 1rem; }
   .admin-header-actions .header-link { display: none; }
   .admin-main { width: calc(100% - 1rem); margin-top: 1rem; }
+  .support-fab { padding: 0.5rem; right: 0.9rem; }
+  .support-fab-label { display: none; }
+  .support-fab-icon { width: 40px; height: 40px; flex-basis: 40px; font-size: 1.25rem; }
+  .toast { bottom: 5.5rem; }
   .dash-heading { flex-direction: column; align-items: stretch; }
   .dash-heading-actions .btn { flex: 1; }
   .stats { grid-template-columns: repeat(2, 1fr); }
