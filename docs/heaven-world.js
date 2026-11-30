@@ -22,12 +22,13 @@ export function initWorld(host) {
   }
 
   const coarse = window.matchMedia('(pointer: coarse)').matches;
+  const mobile = coarse || Math.min(window.innerWidth, window.innerHeight) < 700;
   const dpr = window.devicePixelRatio || 1;
   const makeRenderer = (antialias, pixelRatio) => {
     const r = new THREE.WebGLRenderer({
       antialias,
       alpha: true,
-      powerPreference: 'high-performance'
+      powerPreference: mobile ? 'default' : 'high-performance'
     });
     r.setPixelRatio(Math.min(dpr, pixelRatio));
     r.setClearColor(0x000000, 0);
@@ -39,8 +40,8 @@ export function initWorld(host) {
   };
   let bgRenderer, modelRenderer;
   try {
-    bgRenderer = makeRenderer(false, coarse ? 1.25 : 1.5);
-    modelRenderer = makeRenderer(true, 2);
+    bgRenderer = makeRenderer(false, mobile ? 1 : 1.25);
+    modelRenderer = makeRenderer(!mobile, mobile ? 1.5 : 2);
   } catch (err) {
     setFallback();
     return;
@@ -133,8 +134,8 @@ export function initWorld(host) {
     }));
     return new THREE.Points(geometry, material);
   };
-  const stars = makeStars(coarse ? 420 : 900, 0xdff2ff, 1.5, 0.52);
-  const warmStars = makeStars(coarse ? 160 : 340, 0xf2c46b, 2.1, 0.35);
+  const stars = makeStars(mobile ? 260 : 720, 0xdff2ff, 1.5, 0.52);
+  const warmStars = makeStars(mobile ? 100 : 280, 0xf2c46b, 2.1, 0.35);
   bg.add(stars, warmStars);
   const auroras = [
     glowSprite(0x4fb3ee, 1.35, 0.2),
@@ -148,14 +149,14 @@ export function initWorld(host) {
 
   // Shared geometry — small, purposeful symbols rather than visual noise.
   const boxGeo = track(new THREE.BoxGeometry(1, 1, 1));
-  const sphereGeo = track(new THREE.SphereGeometry(0.5, 16, 12));
-  const nodeGeo = track(new THREE.SphereGeometry(0.11, 10, 8));
-  const torusGeo = track(new THREE.TorusGeometry(0.62, 0.035, 8, 80));
-  const thickTorusGeo = track(new THREE.TorusGeometry(0.54, 0.085, 10, 64));
-  const arcGeo = track(new THREE.TorusGeometry(0.56, 0.07, 8, 48, Math.PI * 1.35));
+  const sphereGeo = track(new THREE.SphereGeometry(0.5, mobile ? 12 : 16, mobile ? 8 : 12));
+  const nodeGeo = track(new THREE.SphereGeometry(0.11, mobile ? 8 : 10, 6));
+  const torusGeo = track(new THREE.TorusGeometry(0.62, 0.035, mobile ? 6 : 8, mobile ? 48 : 80));
+  const thickTorusGeo = track(new THREE.TorusGeometry(0.54, 0.085, mobile ? 7 : 10, mobile ? 44 : 64));
+  const arcGeo = track(new THREE.TorusGeometry(0.56, 0.07, mobile ? 6 : 8, mobile ? 36 : 48, Math.PI * 1.35));
   const icoGeo = track(new THREE.IcosahedronGeometry(0.62, 0));
   const octaGeo = track(new THREE.OctahedronGeometry(0.66, 0));
-  const coneGeo = track(new THREE.ConeGeometry(0.28, 0.5, 12));
+  const coneGeo = track(new THREE.ConeGeometry(0.28, 0.5, mobile ? 8 : 12));
   const cylinderGeo = track(new THREE.CylinderGeometry(0.012, 0.012, 1.1, 6));
   const needleGeo = track(new THREE.BoxGeometry(0.08, 0.9, 0.05));
 
@@ -166,8 +167,8 @@ export function initWorld(host) {
   heartShape.bezierCurveTo(0.4, 1.5, 1.2, 1.3, 1.2, 0.6);
   heartShape.bezierCurveTo(1.2, -0.2, 0, -1, 0, -1);
   const heartGeo = track(new THREE.ExtrudeGeometry(heartShape, {
-    depth: 0.34, bevelEnabled: true, bevelSegments: 3,
-    bevelSize: 0.08, bevelThickness: 0.08, curveSegments: 20, steps: 1
+    depth: 0.34, bevelEnabled: true, bevelSegments: mobile ? 2 : 3,
+    bevelSize: 0.08, bevelThickness: 0.08, curveSegments: mobile ? 12 : 20, steps: 1
   }));
   heartGeo.center();
   const edgeGeo = track(new THREE.EdgesGeometry(heartGeo, 26));
@@ -389,6 +390,7 @@ export function initWorld(host) {
     orbit: makeOrbit
   };
 
+  let visibleModels = 0;
   const anchors = Array.from(document.querySelectorAll('[data-model]')).map((el) => {
     const type = el.dataset.model || 'halo';
     const group = (factories[type] || makeHalo)();
@@ -399,21 +401,78 @@ export function initWorld(host) {
       interactive: el.dataset.interactive === 'true',
       focus: 0,
       pulse: 0,
-      rect: null
+      wasNear: false,
+      rect: null,
+      doc: { left: 0, top: 0, width: 0, height: 0 }
     };
     modelScene.add(group);
     return group;
   });
 
-  function updateAnchors() {
+  // Measure once per layout change instead of forcing 18 layout reads per frame.
+  const ownTranslation = (el) => {
+    const transform = getComputedStyle(el).transform;
+    if (!transform || transform === 'none') return [0, 0];
+    const match = transform.match(/matrix(3d)?\(([^)]+)\)/);
+    if (!match) return [0, 0];
+    const values = match[2].split(',').map(Number);
+    return match[1] ? [values[12] || 0, values[13] || 0] : [values[4] || 0, values[5] || 0];
+  };
+  const measureAnchors = () => {
     anchors.forEach((group) => {
       const el = group.userData.el;
-      const rect = el.getBoundingClientRect();
-      group.userData.rect = rect;
-      group.visible = rect.width > 0 && rect.height > 0 &&
+      let left = 0;
+      let top = 0;
+      let node = el;
+      while (node) {
+        left += node.offsetLeft || 0;
+        top += node.offsetTop || 0;
+        node = node.offsetParent;
+      }
+      const [shiftX, shiftY] = ownTranslation(el);
+      group.userData.doc = {
+        left: left + shiftX,
+        top: top + shiftY,
+        width: el.offsetWidth,
+        height: el.offsetHeight
+      };
+    });
+  };
+  let measureQueued = false;
+  const queueMeasure = () => {
+    if (measureQueued) return;
+    measureQueued = true;
+    requestAnimationFrame(() => { measureQueued = false; measureAnchors(); });
+  };
+  let bodyObserver = null;
+  if ('ResizeObserver' in window) {
+    bodyObserver = new ResizeObserver(queueMeasure);
+    bodyObserver.observe(document.body);
+  }
+  window.addEventListener('heaven:layout', queueMeasure, { passive: true });
+  document.fonts?.ready.then(queueMeasure);
+
+  function updateAnchors() {
+    const y = window.scrollY;
+    visibleModels = 0;
+    anchors.forEach((group) => {
+      const data = group.userData;
+      const d = data.doc;
+      const top = d.top - y;
+      const rect = {
+        left: d.left,
+        top,
+        right: d.left + d.width,
+        bottom: top + d.height,
+        width: d.width,
+        height: d.height
+      };
+      data.rect = rect;
+      group.visible = d.width > 0 && d.height > 0 &&
         rect.bottom > -140 && rect.top < h + 140 && rect.right > -140 && rect.left < w + 140;
-      const heroScale = el.classList.contains('hero-core-anchor') && w < 760 ? 0.62 : 1;
-      group.scale.setScalar(group.userData.scale * heroScale);
+      if (group.visible) visibleModels += 1;
+      const heroScale = data.el.classList.contains('hero-core-anchor') && w < 760 ? 0.62 : 1;
+      group.scale.setScalar(data.scale * heroScale);
     });
   }
 
@@ -428,6 +487,7 @@ export function initWorld(host) {
     camera.bottom = -h / 2;
     camera.updateProjectionMatrix();
     bg.scale.setScalar(Math.max(w, h) / 2);
+    measureAnchors();
     updateAnchors();
   }
 
@@ -449,11 +509,18 @@ export function initWorld(host) {
       const distance = Math.hypot(event.clientX - cx, event.clientY - cy);
       if (distance < bestDistance) { bestDistance = distance; best = group; }
     });
-    if (best && bestDistance < Math.max(130, best.userData.scale * 1.8)) best.userData.pulse = 1;
+    if (best && bestDistance < Math.max(coarse ? 165 : 145, best.userData.scale * 2.1)) best.userData.pulse = 1;
+  };
+  const onPointerOut = (event) => {
+    if (!event.relatedTarget) {
+      pointerTarget.x = 0;
+      pointerTarget.y = 0;
+    }
   };
 
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('pointerdown', onPointerDown, { passive: true });
+  window.addEventListener('pointerout', onPointerOut, { passive: true });
   window.addEventListener('resize', resize, { passive: true });
 
   let scrollY = window.scrollY;
@@ -465,13 +532,20 @@ export function initWorld(host) {
 
   const clock = new THREE.Clock();
   let frame = 0;
+  let elapsed = 0;
+  let lastRender = performance.now();
+  const renderGap = mobile ? 1000 / 30 : 0;
   const easeFor = (rate, dt) => 1 - Math.pow(1 - rate, dt * 60);
   const orbitTarget = new THREE.Vector3();
-  const animate = () => {
+  const animate = (now) => {
     frame = requestAnimationFrame(animate);
     if (document.hidden) return;
+    const stamp = typeof now === 'number' ? now : performance.now();
+    if (renderGap && stamp - lastRender < renderGap) return;
+    lastRender = stamp;
     const dt = Math.min(0.05, clock.getDelta());
-    const t = clock.elapsedTime;
+    elapsed += dt;
+    const t = elapsed;
     const slowEase = easeFor(0.03, dt);
     const mediumEase = easeFor(0.08, dt);
     const orbitEase = easeFor(0.16, dt);
@@ -505,24 +579,28 @@ export function initWorld(host) {
       const dx = (pointer.x - anchorX) * (w / 2);
       const dy = (pointer.y - anchorY) * (h / 2);
       const distance = Math.hypot(dx, dy);
-      const focusTarget = Math.max(0, 1 - distance / (coarse ? 155 : 195));
+      const focusTarget = Math.max(0, 1 - distance / (mobile ? 175 : 205));
+      const near = focusTarget > 0.5;
+      if (near && !data.wasNear && data.focus < 0.35) data.pulse = Math.max(data.pulse, 0.38);
+      data.wasNear = near;
       data.focus += (focusTarget - data.focus) * mediumEase;
       data.pulse *= Math.pow(0.93, dt * 60);
 
-      const floatX = pointer.x * 9 + dx * 0.032;
-      const floatY = pointer.y * 7 + dy * 0.032;
-      const bob = Math.sin(t * 0.62 + index * 1.3) * 2.4;
+      const floatX = pointer.x * 10 + dx * 0.036;
+      const floatY = pointer.y * 8 + dy * 0.036;
+      const bob = (Math.sin(t * 0.62 + index * 1.3) * 0.72 + Math.sin(t * 0.23 + index * 2.1) * 0.28) * 3.1;
       group.position.set(
-        cx - w / 2 + floatX * (1 + data.focus * 0.4),
-        h / 2 - cy + floatY * (1 + data.focus * 0.4) + bob,
+        cx - w / 2 + floatX * (1 + data.focus * 0.45),
+        h / 2 - cy + floatY * (1 + data.focus * 0.45) + bob,
         0
       );
       const heroScale = data.el.classList.contains('hero-core-anchor') && w < 760 ? 0.62 : 1;
       const breathe = 1 + Math.sin(t * 0.85 + index * 0.7) * 0.016;
-      const scale = data.scale * heroScale * breathe * (1 + data.focus * (coarse ? 0.06 : 0.11) + data.pulse * 0.2);
+      const scale = data.scale * heroScale * breathe *
+        (1 + data.focus * (mobile ? 0.08 : 0.13) + data.pulse * 0.22);
       group.scale.setScalar(scale);
-      group.rotation.y = Math.sin(t * 0.32 + index) * 0.16 + pointer.x * 0.12 + data.focus * 0.45;
-      group.rotation.x = Math.cos(t * 0.27 + index) * 0.09 - pointer.y * 0.1;
+      group.rotation.y = Math.sin(t * 0.32 + index) * 0.14 + pointer.x * 0.16 + data.focus * 0.5;
+      group.rotation.x = Math.cos(t * 0.27 + index) * 0.08 - pointer.y * 0.13 - data.focus * 0.1;
       group.rotation.z = Math.sin(t * 0.18 + index * 0.7) * 0.035;
 
       group.children.forEach((child, childIndex) => {
@@ -547,7 +625,7 @@ export function initWorld(host) {
     });
 
     bgRenderer.render(bgScene, camera);
-    modelRenderer.render(modelScene, camera);
+    if (visibleModels) modelRenderer.render(modelScene, camera);
   };
 
   const onContextLost = (event) => {
@@ -565,8 +643,11 @@ export function initWorld(host) {
     cancelAnimationFrame(frame);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerdown', onPointerDown);
+    window.removeEventListener('pointerout', onPointerOut);
     window.removeEventListener('resize', resize);
     window.removeEventListener('scroll', onScroll);
+    window.removeEventListener('heaven:layout', queueMeasure);
+    bodyObserver?.disconnect();
     disposables.forEach((resource) => resource.dispose?.());
     [bgRenderer, modelRenderer].forEach((r) => {
       r.dispose();

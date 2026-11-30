@@ -33,11 +33,11 @@ Markup: `.orbit-rail` with seven links:
 
 ### 3. Cinematic scroll
 
-- Desktop wheel/trackpad input is eased, not instant.
-- Same-page links ease to their target with a header offset.
-- Forms and scrollable inputs remain usable; `.no-smooth-scroll` can opt out.
-- Phones keep native touch scrolling, with 3D parallax still active.
-- `prefers-reduced-motion` disables the eased engine and WebGL animation.
+- Desktop wheel/trackpad and phone touch scrolling stay native and never wait on WebGL frames.
+- Same-page links glide to their target with a header offset via `scrollIntoView` and `scroll-padding-top`.
+- Forms and scrollable inputs remain usable because the wheel is never hijacked.
+- 3D parallax still reacts to native scroll position on every device.
+- `prefers-reduced-motion` disables smooth anchor glides and WebGL animation.
 
 ### 4. Section rhythm and model anchors
 

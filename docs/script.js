@@ -62,13 +62,20 @@
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
-        if (entry.isIntersecting) { entry.target.classList.add('visible'); io.unobserve(entry.target); }
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          window.dispatchEvent(new Event('heaven:layout'));
+          io.unobserve(entry.target);
+        }
       });
     }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
     reveals.forEach(el => io.observe(el));
   } else {
     reveals.forEach(el => el.classList.add('visible'));
   }
+  reveals.forEach(el => el.addEventListener('transitionend', (event) => {
+    if (event.target === el && event.propertyName === 'transform') window.dispatchEvent(new Event('heaven:layout'));
+  }));
 
   const counters = document.querySelectorAll('.counter[data-target]');
   if (counters.length && 'IntersectionObserver' in window) {
@@ -114,6 +121,7 @@
       btn.setAttribute('aria-expanded', String(!open));
       item.classList.toggle('open', !open);
       if (panel) panel.hidden = open;
+      window.dispatchEvent(new Event('heaven:layout'));
     });
   });
 
@@ -165,6 +173,7 @@
     if (!expDetails) return;
     expDetails.classList.toggle('is-visible', visible);
     expDetails.setAttribute('aria-hidden', String(!visible));
+    window.dispatchEvent(new Event('heaven:layout'));
     if (expText && !visible) { expText.value = ''; clearError('experience-text'); }
   };
   expRadios.forEach(r => r.addEventListener('change', () => {
@@ -281,6 +290,7 @@
     if (syncNote) syncNote.hidden = true;
     form.hidden = true;
     success.hidden = false;
+    window.dispatchEvent(new Event('heaven:layout'));
     success.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
@@ -291,6 +301,7 @@
     if (syncNote) syncNote.hidden = false;
     form.hidden = true;
     success.hidden = false;
+    window.dispatchEvent(new Event('heaven:layout'));
     success.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
@@ -373,6 +384,7 @@
     if (syncNote) syncNote.hidden = true;
     success.hidden = true;
     form.hidden = false;
+    window.dispatchEvent(new Event('heaven:layout'));
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 

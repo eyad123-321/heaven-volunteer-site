@@ -35,7 +35,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; scroll-padding-top: calc(var(--header-h) + 1rem); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; -webkit-text-size-adjust: 100%; overflow-x: hidden; }
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--header-h) + 12px); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; -webkit-text-size-adjust: 100%; overflow-x: hidden; }
 body {
   font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--text);
@@ -334,6 +334,8 @@ p { text-wrap: pretty; }
 .faq-item.open .faq-q span { transform: rotate(45deg); }
 .faq-panel { padding: 0 1.25rem 1.15rem; font-size: 0.92rem; color: var(--muted); line-height: 1.7; }
 .faq-panel[hidden] { display: none; }
+.faq-item.open .faq-panel { animation: panelIn 0.32s var(--ease-out) both; }
+@keyframes panelIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
 
 /* Join + form */
 .join-section { background: linear-gradient(160deg, #f2f7fb 0%, var(--cream) 100%); padding-bottom: var(--section-y); }
@@ -533,7 +535,6 @@ p { text-wrap: pretty; }
 /* ============================================
    HEAVEN — immersive 3D remake layer
    ============================================ */
-html.is-smooth { scroll-behavior: auto !important; }
 html, body {
   background:
     radial-gradient(circle at 15% 8%, rgba(36, 121, 201, 0.28), transparent 38%),
@@ -715,8 +716,15 @@ main, .site-footer { position: relative; z-index: 1; }
   .hero-core-anchor { width: min(60vw, 190px); top: 40%; }
   .heart-model-anchor { width: 110px; top: -20px; }
   .section-heading, .heart-grid > div:first-child, .join-intro { padding: 1.1rem; }
+  /* Phones: keep the glass look without asking the compositor to blur every card. */
+  .aurora { animation: none !important; }
+  .hero::before, .hero-art::before { filter: none; }
+  .site-header.scrolled, .orbit-rail, .ticker, .hero-chip, .heart-frame-caption,
   .section-heading, .heart-grid > div:first-child, .bento-card, .role-card, .application-card,
-  .quote-panel, .expectation-card, .faq-item, .join-intro { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .quote-panel, .expectation-card, .faq-item, .join-intro { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .site-header.scrolled { background: rgba(7, 26, 50, 0.96); }
+  .orbit-rail { background: rgba(7, 26, 50, 0.82); }
+  .ticker { background: rgba(4, 16, 31, 0.86); }
   .join-section { padding-bottom: calc(var(--section-y) + 6.5rem); }
   .quote-panel { padding: 2.2rem 1.4rem; }
   .quote-model { width: 76px; right: -8px; top: -12px; }

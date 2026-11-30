@@ -315,7 +315,11 @@ button { cursor: pointer; }
   .side-item { width: auto; flex: 1 1 auto; }
 }
 @media (max-width: 640px) {
-  .admin-header { padding: 0 1rem; }
+  .admin-header { padding: 0 1rem; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .drawer-backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .admin-bg i { filter: none; }
+  .admin-bg i:first-child { background: radial-gradient(circle, rgba(36, 121, 201, 0.13), transparent 70%); }
+  .admin-bg i:last-child { background: radial-gradient(circle, rgba(242, 196, 107, 0.13), transparent 70%); }
   .admin-header-actions .header-link { display: none; }
   .admin-main { width: calc(100% - 1rem); margin-top: 1rem; }
   .support-fab { padding: 0.5rem; right: 0.9rem; }

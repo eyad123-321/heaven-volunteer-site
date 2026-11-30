@@ -47,7 +47,7 @@ export function initAdminOrb(stage) {
     renderer.domElement.remove();
   };
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isPhone ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isPhone ? 1.25 : 2));
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -204,20 +204,30 @@ export function initAdminOrb(stage) {
   });
 
   const clock = new THREE.Clock();
-  const animate = () => {
+  let elapsed = 0;
+  let lastRender = performance.now();
+  const renderGap = isPhone ? 1000 / 30 : 0;
+  const animate = (now) => {
     frame = requestAnimationFrame(animate);
     if (!visible || document.hidden || stopped) return;
-    const t = clock.getElapsedTime();
+    const stamp = typeof now === 'number' ? now : performance.now();
+    if (renderGap && stamp - lastRender < renderGap) return;
+    lastRender = stamp;
+    const dt = Math.min(0.05, clock.getDelta());
+    elapsed += dt;
+    const t = elapsed;
+    const ease = 1 - Math.pow(0.93, dt * 60);
+    const turnEase = 1 - Math.pow(0.94, dt * 60);
 
-    drag.x += (drag.targetX - drag.x) * 0.07;
-    drag.y += (drag.targetY - drag.y) * 0.07;
-    world.rotation.y += (t * 0.16 + drag.x - world.rotation.y) * 0.06;
-    world.rotation.x += (Math.sin(t * 0.28) * 0.08 - drag.y - world.rotation.x) * 0.06;
+    drag.x += (drag.targetX - drag.x) * ease;
+    drag.y += (drag.targetY - drag.y) * ease;
+    world.rotation.y += (t * 0.16 + drag.x - world.rotation.y) * turnEase;
+    world.rotation.x += (Math.sin(t * 0.28) * 0.08 - drag.y - world.rotation.x) * turnEase;
     world.position.y = Math.sin(t * 0.9) * 0.035;
     core.rotation.y = t * 0.09;
     seed.rotation.set(t * 0.2, t * 0.14, 0);
     dust.rotation.y = t * 0.035;
-    rings.forEach((ring, i) => { ring.rotation.z += 0.0012 + i * 0.0006; });
+    rings.forEach((ring, i) => { ring.rotation.z += (0.0012 + i * 0.0006) * dt * 60; });
     nodes.forEach((node, i) => {
       const a = t * (0.3 + i * 0.07) + i * 2.2;
       node.position.set(Math.cos(a) * 1.42, Math.sin(a) * 0.92, Math.sin(a * 1.2) * 0.35);
