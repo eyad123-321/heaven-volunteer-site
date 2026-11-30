@@ -105,9 +105,11 @@
   // Native scroll stays in the browser; the intro and interactions only react to it.
   import('./scroll-engine.js').then((module) => module.initSmoothScroll()).catch(() => {});
   Promise.all([
+    import('./background-engine.js'),
     import('./intro-engine.js'),
     import('./interaction-engine.js')
-  ]).then(([introModule, interactionModule]) => {
+  ]).then(([backgroundModule, introModule, interactionModule]) => {
+    backgroundModule.initBackground();
     introModule.initIntro();
     interactionModule.initInteractions();
   }).catch(() => {});
