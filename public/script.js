@@ -36,6 +36,28 @@
     window.addEventListener('resize', () => { if (window.innerWidth > 760) closeMenu(); });
   }
 
+  const orbitLinks = Array.from(document.querySelectorAll('.orbit-rail a'));
+  if (orbitLinks.length) {
+    const orbitSections = orbitLinks
+      .map(link => document.querySelector(link.getAttribute('href')))
+      .filter(Boolean);
+    const updateOrbit = () => {
+      const focusY = window.innerHeight * 0.5;
+      let activeId = '';
+      let bestDistance = Infinity;
+      orbitSections.forEach((section) => {
+        const rect = section.getBoundingClientRect();
+        const nearestY = Math.min(Math.max(focusY, rect.top), rect.bottom);
+        const distance = Math.abs(nearestY - focusY);
+        if (distance < bestDistance) { bestDistance = distance; activeId = section.id; }
+      });
+      orbitLinks.forEach(link => link.classList.toggle('active', link.getAttribute('href') === '#' + activeId));
+    };
+    updateOrbit();
+    window.addEventListener('scroll', updateOrbit, { passive: true });
+    window.addEventListener('resize', updateOrbit, { passive: true });
+  }
+
   const reveals = document.querySelectorAll('.reveal');
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((entries) => {
@@ -68,25 +90,20 @@
     counters.forEach(c => cio.observe(c));
   }
 
-  // Lazy-load the cinematic 3D heart only where it adds value.
-  const hero3d = document.getElementById('hero-3d');
-  let hero3dTried = false;
-  const startHero3D = () => {
-    if (!hero3d || hero3dTried) return;
-    hero3dTried = true;
-    const canUse3D = window.innerWidth > 760
-      && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      && !!window.WebGLRenderingContext;
-    if (!canUse3D) {
-      hero3d.classList.add('is-fallback');
-      return;
-    }
-    import('./three-hero.js')
-      .then((module) => module.initHero3D(hero3d))
-      .catch(() => hero3d.classList.add('is-fallback'));
+  // One persistent 3D world for the whole page + an eased scroll rhythm.
+  const worldHost = document.getElementById('world-canvas');
+  let worldTried = false;
+  const startWorld = () => {
+    if (!worldHost || worldTried) return;
+    worldTried = true;
+    import('./heaven-world.js')
+      .then((module) => module.initWorld(worldHost))
+      .catch(() => worldHost.classList.add('is-fallback'));
   };
-  if (document.readyState === 'complete') startHero3D();
-  else window.addEventListener('load', startHero3D, { once: true });
+  if (document.readyState === 'complete') startWorld();
+  else window.addEventListener('load', startWorld, { once: true });
+
+  import('./scroll-engine.js').then((module) => module.initSmoothScroll()).catch(() => {});
 
   document.querySelectorAll('.faq-q').forEach(btn => {
     btn.addEventListener('click', () => {

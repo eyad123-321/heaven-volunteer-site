@@ -32,6 +32,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
 html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
 body { font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); background: var(--cream); line-height: 1.6; min-height: 100vh; overflow-x: hidden; }
 img { display: block; max-width: 100%; }
@@ -242,6 +243,63 @@ button { cursor: pointer; }
 .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%) translateY(14px); z-index: 90; max-width: calc(100vw - 2rem); padding: 0.85rem 1.4rem; border-radius: 999px; background: var(--navy); color: #fff; font-size: 0.86rem; font-weight: 700; text-align: center; box-shadow: var(--shadow-lg); opacity: 0; pointer-events: none; transition: opacity 0.3s, transform 0.3s; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+/* Login mission orb: canvas over a permanent CSS fallback */
+.login-emblem { position: relative; width: 210px; max-width: 100%; aspect-ratio: 1; display: grid; place-items: center; margin-bottom: 1.2rem; }
+.login-art .login-emblem-logo { position: relative; z-index: 2; margin-bottom: 0; pointer-events: none; }
+.admin-orb-stage { position: absolute; inset: 0; z-index: 1; border-radius: 50%; cursor: grab; touch-action: pan-y; }
+.admin-orb-stage:active { cursor: grabbing; }
+.admin-orb-stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.7s ease; }
+.admin-orb-stage.is-ready canvas { opacity: 1; }
+.admin-orb-stage.is-ready .admin-orb-fallback { opacity: 0; }
+.admin-orb-fallback {
+  position: absolute; inset: 11%; border-radius: 50%; transition: opacity 0.6s ease;
+  background: radial-gradient(circle at 50% 44%, rgba(79,179,238,0.23), rgba(242,196,107,0.06) 56%, transparent 73%);
+  border: 1px solid rgba(242,196,107,0.28);
+  box-shadow: 0 0 0 12px rgba(79,179,238,0.05), inset 0 0 26px rgba(79,179,238,0.12);
+  animation: orb-drift 8s ease-in-out infinite;
+}
+.admin-orb-fallback::before, .admin-orb-fallback::after {
+  content: ""; position: absolute; left: 50%; top: 50%; border: 1px solid rgba(79,179,238,0.25); border-radius: 50%;
+}
+.admin-orb-fallback::before { width: 108%; aspect-ratio: 1; transform: translate(-50%, -50%) rotateX(66deg) rotateZ(-14deg); }
+.admin-orb-fallback::after { width: 76%; aspect-ratio: 1; border-color: rgba(242,196,107,0.3); transform: translate(-50%, -50%) rotateX(62deg) rotateZ(20deg); }
+@keyframes orb-drift { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-5px) rotate(4deg); } }
+
+/* Decision ratio ring beside the connection status */
+.connection-ring {
+  --ring-pending: 0deg; --ring-accepted: 0deg; --ring-rejected: 0deg;
+  position: relative; display: inline-block; width: 20px; height: 20px; flex: 0 0 20px; border-radius: 50%;
+  background: conic-gradient(from -90deg,
+    var(--warn) 0deg var(--ring-pending),
+    var(--success) var(--ring-pending) var(--ring-accepted),
+    var(--danger) var(--ring-accepted) var(--ring-rejected),
+    rgba(255,255,255,0.14) var(--ring-rejected) 360deg);
+  animation: ring-breathe 4s ease-in-out infinite;
+}
+.connection-ring::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--navy); }
+@keyframes ring-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(242,196,107,0.14); } 50% { box-shadow: 0 0 0 3px rgba(242,196,107,0.06); } }
+
+/* Subtle pointer/touch depth on stat and detail cards */
+.stat, .app-card, .detail-card {
+  transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(var(--tilt-scale, 1));
+  transform-origin: center center;
+  transition: transform 0.18s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+/* Decorative progress rail for the applications list */
+.apps-rail-wrap { position: relative; min-width: 0; padding-right: 10px; }
+.apps-scroll-rail {
+  position: absolute; top: 0.35rem; right: 0; bottom: 0.35rem; width: 3px; overflow: hidden;
+  border-radius: 999px; background: rgba(7,26,50,0.07); pointer-events: none;
+  opacity: 0; transition: opacity 0.3s ease;
+}
+.apps-scroll-rail.is-visible { opacity: 1; }
+.apps-scroll-rail i {
+  position: absolute; top: 0; left: 0; width: 100%; height: 64px; border-radius: inherit;
+  background: linear-gradient(180deg, var(--blue-bright), var(--gold)); opacity: 0.72;
+  transform: translateY(0);
+}
+
 /* Responsive */
 @media (max-width: 1000px) {
   .stats { grid-template-columns: repeat(3, 1fr); }
@@ -275,7 +333,21 @@ button { cursor: pointer; }
   .app-status-wrap { justify-content: flex-start; }
   .card-actions .btn { flex: 1 1 45%; }
   .detail-grid { grid-template-columns: 1fr; }
+  .login-emblem { width: 180px; }
+  .login-art .login-emblem-logo { width: 96px; height: 96px; }
+  .btn-mini, .side-item, .password-wrap button { min-height: 44px; }
+  .drawer-head button { width: 44px; height: 44px; flex-basis: 44px; }
+  .admin-field input, .admin-field select, .search-wrap input { min-height: 46px; }
+  .app-check { width: 22px; height: 22px; flex-basis: 22px; }
+  .apps-rail-wrap { padding-right: 8px; }
+}
+@media (max-width: 430px) {
+  .admin-brand small { display: none; }
+  .connection { font-size: 0.7rem; }
+  .connection-ring { width: 18px; height: 18px; flex-basis: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  .stat, .app-card, .detail-card { transform: none !important; }
+  .admin-orb-fallback, .connection-ring { animation: none !important; }
 }

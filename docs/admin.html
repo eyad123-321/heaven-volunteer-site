@@ -22,7 +22,7 @@
       <span><strong>HEAVEN</strong><small>Volunteer control room</small></span>
     </a>
     <div class="admin-header-actions">
-      <span class="connection" id="connection-status"><i></i><span>Disconnected</span></span>
+      <span class="connection" id="connection-status"><i></i><span>Disconnected</span><b class="connection-ring" id="connection-ring" aria-hidden="true"></b></span>
       <a class="header-link" href="./">View site</a>
       <button class="header-link" id="logout-btn" type="button" hidden>Lock</button>
     </div>
@@ -32,7 +32,12 @@
     <section id="login-panel" class="login-shell">
       <div class="login-card">
         <div class="login-art">
-          <img src="assets/logo.jpg" alt="HEAVEN logo">
+          <div class="login-emblem">
+            <div class="admin-orb-stage" id="admin-orb-stage" aria-hidden="true">
+              <span class="admin-orb-fallback"></span>
+            </div>
+            <img class="login-emblem-logo" src="assets/logo.jpg" alt="HEAVEN logo">
+          </div>
           <p>Kindness, organized.</p>
           <span>Private volunteer operations</span>
         </div>
@@ -126,7 +131,10 @@
           </div>
 
           <div id="apps-empty" class="panel empty" hidden>No applications match this view yet.</div>
-          <div id="apps-list" class="apps-list"></div>
+          <div class="apps-rail-wrap">
+            <div class="apps-scroll-rail" id="apps-scroll-rail" aria-hidden="true"><i id="apps-scroll-thumb"></i></div>
+            <div id="apps-list" class="apps-list"></div>
+          </div>
         </div>
       </div>
     </section>

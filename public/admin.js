@@ -9,8 +9,9 @@
     exportBtn: $('export-btn'), sidebarExport: $('sidebar-export'), filter: $('filter-status'),
     sort: $('sort-order'), search: $('search-input'), autoRefresh: $('auto-refresh'),
     stats: $('stats'), appsList: $('apps-list'), appsEmpty: $('apps-empty'), toast: $('toast'),
-    configInfo: $('last-updated'), connection: $('connection-status'), bulkBar: $('bulk-bar'),
-    selectedCount: $('selected-count'), clearSelection: $('clear-selection'),
+    configInfo: $('last-updated'), connection: $('connection-status'), connectionRing: $('connection-ring'),
+    bulkBar: $('bulk-bar'), selectedCount: $('selected-count'), clearSelection: $('clear-selection'),
+    scrollRail: $('apps-scroll-rail'), scrollThumb: $('apps-scroll-thumb'),
     drawer: $('detail-drawer'), drawerBackdrop: $('drawer-backdrop'), drawerClose: $('drawer-close'),
     drawerTitle: $('drawer-title'), drawerBody: $('drawer-body')
   };
@@ -249,6 +250,18 @@
       const node = $(`side-${k}`);
       if (node) node.textContent = String(c[k]);
     });
+    const ratio = `${c.pending} pending · ${c.accepted} accepted · ${c.rejected} rejected`;
+    if (el.connection) el.connection.title = ratio;
+    if (el.connectionRing) {
+      const total = Math.max(1, c.all);
+      const pendingEnd = (c.pending / total) * 360;
+      const acceptedEnd = pendingEnd + (c.accepted / total) * 360;
+      const rejectedEnd = acceptedEnd + (c.rejected / total) * 360;
+      el.connectionRing.style.setProperty('--ring-pending', `${pendingEnd.toFixed(2)}deg`);
+      el.connectionRing.style.setProperty('--ring-accepted', `${acceptedEnd.toFixed(2)}deg`);
+      el.connectionRing.style.setProperty('--ring-rejected', `${rejectedEnd.toFixed(2)}deg`);
+      el.connectionRing.title = ratio;
+    }
   }
 
   function renderBulkBar() {
@@ -325,6 +338,8 @@
     renderBulkBar();
     const time = new Date().toLocaleTimeString();
     el.configInfo.textContent = `${apps.length} application${apps.length === 1 ? '' : 's'} loaded · WhatsApp ${config.whatsappNumber || '-'} · ${config.adminEmail || '-'} · Last sync ${time}`;
+    if (window.requestAnimationFrame) requestAnimationFrame(updateScrollRail);
+    else updateScrollRail();
   }
 
   async function load(quiet = false) {
@@ -522,7 +537,7 @@
     const x = parseExtra(app);
     el.drawerTitle.textContent = app.name || 'Volunteer';
     el.drawerBody.innerHTML = `
-      <div class="detail-group">
+      <div class="detail-group detail-card">
         <h3>Contact</h3>
         <div class="detail-grid">
           <div class="detail-item"><strong>Phone</strong><span>${escapeHtml(app.number || '-')}</span></div>
@@ -531,7 +546,7 @@
           <div class="detail-item"><strong>Preferred contact</strong><span>${escapeHtml(x.contactPreference || '-')}</span></div>
         </div>
       </div>
-      <div class="detail-group">
+      <div class="detail-group detail-card">
         <h3>Volunteer profile</h3>
         <div class="detail-grid">
           <div class="detail-item"><strong>Age</strong><span>${escapeHtml(app.age || '-')}</span></div>
@@ -545,7 +560,7 @@
           <div class="detail-item full"><strong>Consent</strong><span>${escapeHtml(x.consent || 'Given in application')}</span></div>
         </div>
       </div>
-      <div class="detail-group">
+      <div class="detail-group detail-card">
         <h3>Record</h3>
         <div class="detail-grid">
           <div class="detail-item"><strong>Submitted</strong><span>${escapeHtml(fmtDate(app.submittedAt))}</span></div>
@@ -554,7 +569,7 @@
         </div>
         ${emailNote(app)}
       </div>
-      <div class="detail-group">
+      <div class="detail-group detail-card">
         <h3>Quick actions</h3>
         <div class="detail-actions">
           <a class="btn btn-wa" href="${escapeHtml(adminWaLink(app))}" target="_blank" rel="noopener">📤 Send full details to my WhatsApp</a>
@@ -613,6 +628,86 @@
       finally { btn.disabled = false; }
     }
   });
+
+  /* Decorative scroll progress for the applications list. */
+  function updateScrollRail() {
+    const wrap = document.querySelector('.apps-rail-wrap');
+    if (!wrap || !el.scrollRail || !el.scrollThumb || el.dashboard.hidden) return;
+    const rect = wrap.getBoundingClientRect();
+    const visible = rect.height > window.innerHeight * 0.85 && rect.bottom > 0
+      && rect.top < window.innerHeight && el.appsList.childElementCount > 0;
+    el.scrollRail.classList.toggle('is-visible', visible);
+    if (!visible) return;
+    const span = Math.max(1, rect.height - window.innerHeight * 0.5);
+    const progress = Math.max(0, Math.min(1, (window.innerHeight * 0.5 - rect.top) / span));
+    const travel = Math.max(0, el.scrollRail.clientHeight - el.scrollThumb.offsetHeight);
+    el.scrollThumb.style.transform = `translateY(${(progress * travel).toFixed(1)}px)`;
+  }
+  let railQueued = false;
+  function queueScrollRail() {
+    if (railQueued) return;
+    railQueued = true;
+    requestAnimationFrame(() => { railQueued = false; updateScrollRail(); });
+  }
+  window.addEventListener('scroll', queueScrollRail, { passive: true });
+  window.addEventListener('resize', queueScrollRail, { passive: true });
+
+  /* Pointer/touch depth on stat cards, application cards and drawer detail cards. */
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const tiltSelector = '.stat, .app-card, .detail-card';
+  let tiltCard = null;
+  function closestTilt(target) {
+    return target && target.closest ? target.closest(tiltSelector) : null;
+  }
+  function resetTilt(card) {
+    if (!card) return;
+    card.style.removeProperty('--tilt-x');
+    card.style.removeProperty('--tilt-y');
+    card.style.removeProperty('--tilt-scale');
+  }
+  document.addEventListener('pointermove', (event) => {
+    if (reduceMotion.matches) return;
+    const card = closestTilt(event.target);
+    if (card !== tiltCard) { resetTilt(tiltCard); tiltCard = card; }
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const ny = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    const max = event.pointerType === 'touch' ? 4 : 6;
+    card.style.setProperty('--tilt-y', `${((nx - 0.5) * max * 2).toFixed(2)}deg`);
+    card.style.setProperty('--tilt-x', `${((0.5 - ny) * max * 2).toFixed(2)}deg`);
+  }, { passive: true });
+  document.addEventListener('pointerdown', (event) => {
+    if (reduceMotion.matches) return;
+    const card = closestTilt(event.target);
+    if (card) card.style.setProperty('--tilt-scale', '0.994');
+  }, { passive: true });
+  const releaseTilt = (event) => {
+    const card = closestTilt(event.target) || tiltCard;
+    if (card) card.style.removeProperty('--tilt-scale');
+  };
+  document.addEventListener('pointerup', releaseTilt, { passive: true });
+  document.addEventListener('pointercancel', releaseTilt, { passive: true });
+  window.addEventListener('blur', () => { resetTilt(tiltCard); tiltCard = null; });
+  document.documentElement.addEventListener('pointerleave', () => { resetTilt(tiltCard); tiltCard = null; });
+
+  /* Mission orb: lazy module import after load, CSS fallback otherwise. */
+  const orbStage = $('admin-orb-stage');
+  let orbTried = false;
+  function startAdminOrb() {
+    if (!orbStage || orbTried) return;
+    orbTried = true;
+    if (reduceMotion.matches || !window.WebGLRenderingContext) {
+      orbStage.classList.add('is-fallback');
+      return;
+    }
+    import('./admin-3d.js')
+      .then(module => module.initAdminOrb(orbStage))
+      .catch(() => orbStage.classList.add('is-fallback'));
+  }
+  if (document.readyState === 'complete') startAdminOrb();
+  else window.addEventListener('load', startAdminOrb, { once: true });
 
   if (getPass()) {
     login(getPass()).catch(() => {
