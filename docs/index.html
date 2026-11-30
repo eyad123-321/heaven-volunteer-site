@@ -132,10 +132,15 @@
           </div>
         </div>
 
-        <div class="intro-hud" aria-hidden="true">
-          <div class="intro-dots"><i></i><i></i><i></i><i></i></div>
-          <span class="intro-hint">SCROLL TO PLAY</span>
-          <span class="intro-scroll-icon"><i></i></span>
+        <div class="intro-hud" aria-label="Opening scene controls">
+          <div class="intro-dots" role="group" aria-label="Jump to an opening scene">
+            <button class="intro-dot is-active" type="button" data-scene-dot="0" aria-label="Scene 1: Opening" aria-current="true"></button>
+            <button class="intro-dot" type="button" data-scene-dot="1" aria-label="Scene 2: A visit"></button>
+            <button class="intro-dot" type="button" data-scene-dot="2" aria-label="Scene 3: Kindness"></button>
+            <button class="intro-dot" type="button" data-scene-dot="3" aria-label="Scene 4: Join"></button>
+          </div>
+          <span class="intro-hint">SCROLL / TAP FOR METEORS</span>
+          <span class="intro-scroll-icon" aria-hidden="true"><i></i></span>
         </div>
       </div>
     </section>

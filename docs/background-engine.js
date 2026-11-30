@@ -15,9 +15,9 @@ export function initBackground() {
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   const lowPower = coarse || (navigator.hardwareConcurrency || 8) <= 4;
   const dprCap = lowPower ? 1 : 1.4;
-  const starCount = lowPower ? 95 : 180;
-  const meteorCap = lowPower ? 2 : 4;
-  const frameInterval = lowPower ? 1000 / 30 : 1000 / 55;
+  const starCount = lowPower ? 120 : 220;
+  const meteorCap = lowPower ? 3 : 6;
+  const frameInterval = lowPower ? 1000 / 30 : 1000 / 60;
   const darkSections = Array.from(document.querySelectorAll('[data-bg="dark"]'));
   const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
@@ -116,7 +116,7 @@ export function initBackground() {
     if (reduced) draw(0, 0);
   }
 
-  function spawnMeteor(originX, originY, boost = 1) {
+  function spawnMeteor(originX, originY, boost = 1, comet = false) {
     if (meteors.length >= meteorCap) meteors.shift();
     const fromLeft = Math.random() > 0.5;
     const x = originX ?? (fromLeft ? -80 + Math.random() * width * 0.3 : Math.random() * width);
@@ -125,19 +125,31 @@ export function initBackground() {
     const angle = direction > 0
       ? (Math.PI / 4) + (Math.random() - 0.5) * 0.35
       : (Math.PI * 0.78) + (Math.random() - 0.5) * 0.35;
-    const speed = (0.32 + Math.random() * 0.3) * boost;
+    const speed = (0.32 + Math.random() * 0.3) * boost * (comet ? 1.15 : 1);
     meteors.push({
       x,
       y,
       dx: Math.cos(angle),
       dy: Math.sin(angle),
       speed,
-      len: 90 + Math.random() * 150,
-      life: 1500 + Math.random() * 900,
+      len: (comet ? 150 : 90) + Math.random() * (comet ? 210 : 150),
+      life: (comet ? 2200 : 1500) + Math.random() * 900,
       start: performance.now(),
-      gold: Math.random() > 0.62,
+      gold: comet || Math.random() > 0.62,
+      comet,
     });
     lastMeteorAt = performance.now();
+  }
+
+  function spawnMeteorShower(count, boost) {
+    for (let i = 0; i < count; i += 1) {
+      spawnMeteor(
+        undefined,
+        undefined,
+        boost + (Math.random() - 0.5) * 0.2,
+        i === 0 && count > 2
+      );
+    }
   }
 
   function spawnSpark(x, y) {
@@ -170,9 +182,28 @@ export function initBackground() {
       ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
     };
 
-    const deep = theme === 'dark' ? 1 : 0.62;
-    nebula(width * (0.18 + Math.sin(time * 0.00006) * 0.04), height * 0.2, Math.max(width, height) * 0.62, '31,92,154', 0.2 * deep);
-    nebula(width * 0.82, height * (0.76 + Math.cos(time * 0.00005) * 0.05), Math.max(width, height) * 0.5, '150,104,36', 0.12 * deep);
+    const deep = theme === 'dark' ? 1 : 0.68;
+    nebula(width * (0.18 + Math.sin(time * 0.00006) * 0.05), height * 0.2, Math.max(width, height) * 0.62, '31,92,154', 0.26 * deep);
+    nebula(width * 0.82, height * (0.76 + Math.cos(time * 0.00005) * 0.05), Math.max(width, height) * 0.5, '150,104,36', 0.16 * deep);
+    nebula(width * (0.52 + Math.cos(time * 0.00004) * 0.06), height * (0.52 + Math.sin(time * 0.00007) * 0.05), Math.max(width, height) * 0.42, '78,54,140', 0.12 * deep);
+
+    // A quiet distant planet makes the space layer readable at a glance.
+    const px = width * 0.84 + Math.sin(time * 0.00003) * 12;
+    const py = height * 0.17 + Math.cos(time * 0.00004) * 10;
+    const pr = Math.min(width, height) * 0.24;
+    const planet = ctx.createRadialGradient(px - pr * 0.38, py - pr * 0.42, pr * 0.1, px, py, pr);
+    planet.addColorStop(0, `rgba(120,180,230,${0.22 * deep})`);
+    planet.addColorStop(0.55, `rgba(28,72,118,${0.16 * deep})`);
+    planet.addColorStop(1, 'rgba(4,16,31,0)');
+    ctx.fillStyle = planet;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(150,205,255,${0.14 * deep})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(px, py, pr * 1.5, pr * 0.42, -0.34, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
   function drawStars(time) {
@@ -180,6 +211,28 @@ export function initBackground() {
     const drift = scrollImpulse * 26;
     const parallaxX = pointer.active ? (pointer.x - width / 2) * 0.018 : 0;
     const parallaxY = pointer.active ? (pointer.y - height / 2) * 0.014 : 0;
+
+    if (pointer.active) {
+      const ring = 72 + Math.sin(time * 0.003) * 9;
+      const well = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, ring * 2.2);
+      well.addColorStop(0, 'rgba(180,225,255,0.38)');
+      well.addColorStop(0.35, 'rgba(79,179,238,0.14)');
+      well.addColorStop(1, 'rgba(79,179,238,0)');
+      ctx.fillStyle = well;
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, ring * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(180,225,255,0.42)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, ring, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(232,182,92,0.5)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, ring * 0.68, time * 0.0015, time * 0.0015 + 0.9);
+      ctx.stroke();
+    }
 
     for (const star of stars) {
       let x = star.x * width + Math.sin(time * star.drift + star.phase) * star.wobble + parallaxX * star.depth;
@@ -211,6 +264,16 @@ export function initBackground() {
       ctx.beginPath();
       ctx.arc(x, y, star.r * (star.near ? 1.35 : 1), 0, Math.PI * 2);
       ctx.fill();
+
+      if (scrollImpulse > 0.35 && star.depth > 0.55) {
+        const streak = Math.min(scrollImpulse, 3) * 15 * star.depth;
+        ctx.strokeStyle = starColor(star.tone, Math.min(alpha * 0.5, 0.45));
+        ctx.lineWidth = Math.max(0.6, star.r * 0.65);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - scrollDirection * streak * 0.3, y - scrollDirection * streak);
+        ctx.stroke();
+      }
 
       if (star.flare) {
         ctx.strokeStyle = starColor(star.tone, Math.min(alpha * 0.45, 0.5));
@@ -274,21 +337,24 @@ export function initBackground() {
       trail.addColorStop(0.7, `rgba(${color},${(0.18 * fade).toFixed(3)})`);
       trail.addColorStop(1, `rgba(${color},${(0.9 * fade).toFixed(3)})`);
       ctx.strokeStyle = trail;
-      ctx.lineWidth = m.gold ? 2.1 : 1.7;
+      ctx.lineWidth = m.comet ? 2.8 : m.gold ? 2.1 : 1.7;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(tailX, tailY);
       ctx.lineTo(m.x, m.y);
       ctx.stroke();
 
-      const head = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 12);
+      const headSize = m.comet ? 18 : 12;
+      const head = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, headSize);
       head.addColorStop(0, `rgba(255,255,255,${(0.95 * fade).toFixed(3)})`);
-      head.addColorStop(0.25, `rgba(${color},${(0.55 * fade).toFixed(3)})`);
+      head.addColorStop(0.25, `rgba(${color},${(0.58 * fade).toFixed(3)})`);
       head.addColorStop(1, `rgba(${color},0)`);
       ctx.fillStyle = head;
       ctx.beginPath();
-      ctx.arc(m.x, m.y, 12, 0, Math.PI * 2);
+      ctx.arc(m.x, m.y, headSize, 0, Math.PI * 2);
       ctx.fill();
+
+      if (!reduced && Math.random() < dt * 0.0007) spawnSpark(m.x, m.y);
     }
   }
 
@@ -344,10 +410,12 @@ export function initBackground() {
       updateTheme();
 
       if (!reduced) {
-        const interval = scrollImpulse > 0.6 ? 900 : lowPower ? 4200 : 2600;
+        const interval = scrollImpulse > 0.6 ? 700 : lowPower ? 3200 : 2000;
         if (now - nextMeteorAt > 0 && now - lastMeteorAt > interval) {
-          spawnMeteor(undefined, undefined, 1 + Math.min(scrollImpulse, 2) * 0.35);
-          nextMeteorAt = now + (lowPower ? 3600 : 1800) + Math.random() * 2400;
+          const boost = 1 + Math.min(scrollImpulse, 2) * 0.4;
+          if (Math.random() > 0.7) spawnMeteorShower(2, boost);
+          else spawnMeteor(undefined, undefined, boost);
+          nextMeteorAt = now + (lowPower ? 2800 : 1400) + Math.random() * 1800;
         }
       }
 
@@ -369,8 +437,9 @@ export function initBackground() {
     if (Math.abs(delta) > 0.5) {
       scrollDirection = delta > 0 ? 1 : -1;
       scrollImpulse = clamp(scrollImpulse + Math.abs(delta) / Math.max(elapsed, 16) * 0.75, 0, 3);
-      if (Math.abs(delta) > 55 && now - lastMeteorAt > 520) {
-        spawnMeteor(undefined, undefined, 1.25 + Math.min(Math.abs(delta) / 400, 1));
+      if (Math.abs(delta) > 55 && now - lastMeteorAt > 420) {
+        const boost = 1.25 + Math.min(Math.abs(delta) / 400, 1);
+        spawnMeteorShower(Math.abs(delta) > 260 ? 3 : 2, boost);
       }
     }
     lastScrollY = scrollY;
@@ -398,7 +467,7 @@ export function initBackground() {
       if (ripples.length > 7) ripples.shift();
       ripples.push({ x: event.clientX, y: event.clientY, start: performance.now(), gold: Math.random() > 0.5 });
       if (meteors.length < meteorCap) {
-        spawnMeteor(event.clientX, event.clientY, 0.72);
+        spawnMeteor(event.clientX, event.clientY, 0.9, true);
       }
     }, { passive: true });
 
