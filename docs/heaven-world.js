@@ -28,7 +28,7 @@ export function initWorld(host) {
     return;
   }
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.25 : 1.7));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.2 : 1.5));
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -414,9 +414,10 @@ export function initWorld(host) {
   }
 
   const pointer = { x: 0, y: 0 };
+  const pointerTarget = { x: 0, y: 0 };
   const onPointerMove = (event) => {
-    pointer.x = (event.clientX / Math.max(1, w)) * 2 - 1;
-    pointer.y = (event.clientY / Math.max(1, h)) * 2 - 1;
+    pointerTarget.x = (event.clientX / Math.max(1, w)) * 2 - 1;
+    pointerTarget.y = (event.clientY / Math.max(1, h)) * 2 - 1;
   };
   const onPointerDown = (event) => {
     onPointerMove(event);
@@ -446,22 +447,30 @@ export function initWorld(host) {
 
   const clock = new THREE.Clock();
   let frame = 0;
+  const easeFor = (rate, dt) => 1 - Math.pow(1 - rate, dt * 60);
   const animate = () => {
     frame = requestAnimationFrame(animate);
     if (document.hidden) return;
-    const t = clock.getElapsedTime();
-    scrollY += (scrollTarget - scrollY) * 0.085;
+    const dt = Math.min(0.05, clock.getDelta());
+    const t = clock.elapsedTime;
+    const slowEase = easeFor(0.03, dt);
+    const mediumEase = easeFor(0.08, dt);
+
+    pointer.x += (pointerTarget.x - pointer.x) * easeFor(0.11, dt);
+    pointer.y += (pointerTarget.y - pointer.y) * easeFor(0.11, dt);
+    scrollY += (scrollTarget - scrollY) * easeFor(0.085, dt);
     const docHeight = Math.max(1, document.documentElement.scrollHeight - h);
     const progress = Math.min(1, Math.max(0, scrollY / docHeight));
 
     bg.rotation.z = Math.sin(t * 0.05 + progress * Math.PI) * 0.055;
-    bg.position.x += (pointer.x * 0.045 - bg.position.x) * 0.03;
-    bg.position.y += ((0.5 - progress) * 0.13 - pointer.y * 0.035 - bg.position.y) * 0.03;
+    bg.position.x += (pointer.x * 0.045 - bg.position.x) * slowEase;
+    bg.position.y += ((0.5 - progress) * 0.13 - pointer.y * 0.035 - bg.position.y) * slowEase;
     stars.rotation.z = t * 0.004 + progress * 0.1;
     warmStars.rotation.z = -t * 0.003 + progress * 0.14;
+    const driftEase = easeFor(0.02, dt);
     auroras.forEach((sprite, i) => {
-      sprite.position.x += (Math.sin(t * 0.11 + i * 2.1) * 0.34 - sprite.position.x) * 0.02;
-      sprite.position.y += (Math.cos(t * 0.09 + i * 1.7) * 0.26 - sprite.position.y) * 0.02;
+      sprite.position.x += (Math.sin(t * 0.11 + i * 2.1) * 0.34 - sprite.position.x) * driftEase;
+      sprite.position.y += (Math.cos(t * 0.09 + i * 1.7) * 0.26 - sprite.position.y) * driftEase;
     });
 
     updateAnchors();
@@ -477,8 +486,8 @@ export function initWorld(host) {
       const dy = (pointer.y - anchorY) * (h / 2);
       const distance = Math.hypot(dx, dy);
       const focusTarget = Math.max(0, 1 - distance / (coarse ? 155 : 195));
-      data.focus += (focusTarget - data.focus) * 0.08;
-      data.pulse *= 0.93;
+      data.focus += (focusTarget - data.focus) * mediumEase;
+      data.pulse *= Math.pow(0.93, dt * 60);
 
       const floatX = pointer.x * 9 + dx * 0.032;
       const floatY = pointer.y * 7 + dy * 0.032;
@@ -496,7 +505,7 @@ export function initWorld(host) {
 
       group.children.forEach((child, childIndex) => {
         if (child.userData.spin) {
-          child.rotation.z += (0.0015 + childIndex * 0.0005) * (1 + data.focus);
+          child.rotation.z += (0.09 + childIndex * 0.03) * (1 + data.focus) * dt;
         }
         if (child.userData.orbit !== undefined) {
           const angle = t * (0.34 + child.userData.orbit * 0.08) + child.userData.orbit * 2.1;

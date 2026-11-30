@@ -15,22 +15,30 @@ export function initSmoothScroll() {
 
   let targetY = window.scrollY;
   let running = false;
+  let lastFrame = 0;
 
-  const tick = () => {
+  const tick = (now) => {
+    if (!lastFrame) lastFrame = now - 16.67;
+    const delta = Math.min(50, Math.max(1, now - lastFrame));
+    lastFrame = now;
     const current = window.scrollY;
     const diff = targetY - current;
     if (Math.abs(diff) < 0.6) {
       window.scrollTo(0, targetY);
       running = false;
+      lastFrame = 0;
       return;
     }
-    window.scrollTo(0, current + diff * 0.115);
+    // Frame-rate independent easing: ~0.115 per 60fps frame.
+    const ease = 1 - Math.pow(0.885, delta / 16.67);
+    window.scrollTo(0, current + diff * ease);
     requestAnimationFrame(tick);
   };
 
   const start = () => {
     if (running) return;
     running = true;
+    lastFrame = performance.now();
     requestAnimationFrame(tick);
   };
 
