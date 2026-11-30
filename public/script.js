@@ -68,6 +68,26 @@
     counters.forEach(c => cio.observe(c));
   }
 
+  // Lazy-load the cinematic 3D heart only where it adds value.
+  const hero3d = document.getElementById('hero-3d');
+  let hero3dTried = false;
+  const startHero3D = () => {
+    if (!hero3d || hero3dTried) return;
+    hero3dTried = true;
+    const canUse3D = window.innerWidth > 760
+      && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      && !!window.WebGLRenderingContext;
+    if (!canUse3D) {
+      hero3d.classList.add('is-fallback');
+      return;
+    }
+    import('./three-hero.js')
+      .then((module) => module.initHero3D(hero3d))
+      .catch(() => hero3d.classList.add('is-fallback'));
+  };
+  if (document.readyState === 'complete') startHero3D();
+  else window.addEventListener('load', startHero3D, { once: true });
+
   document.querySelectorAll('.faq-q').forEach(btn => {
     btn.addEventListener('click', () => {
       const item = btn.closest('.faq-item');
