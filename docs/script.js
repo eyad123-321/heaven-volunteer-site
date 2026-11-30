@@ -3,9 +3,14 @@
 
   const header = document.getElementById('site-header');
   const progress = document.getElementById('scroll-progress');
+  const intro = document.getElementById('home');
   const onScroll = () => {
     const y = window.scrollY;
-    if (header) header.classList.toggle('scrolled', y > 20);
+    if (header) {
+      header.classList.toggle('scrolled', y > 20);
+      const overIntro = intro ? intro.getBoundingClientRect().bottom > header.offsetHeight : y < 200;
+      header.classList.toggle('on-dark', overIntro);
+    }
     if (progress) {
       const h = document.documentElement.scrollHeight - window.innerHeight;
       progress.style.width = (h > 0 ? (y / h) * 100 : 0) + '%';
@@ -97,20 +102,15 @@
     counters.forEach(c => cio.observe(c));
   }
 
-  // One persistent 3D world for the whole page + an eased scroll rhythm.
-  const worldHost = document.getElementById('world-canvas');
-  let worldTried = false;
-  const startWorld = () => {
-    if (!worldHost || worldTried) return;
-    worldTried = true;
-    import('./heaven-world.js')
-      .then((module) => module.initWorld(worldHost))
-      .catch(() => worldHost.classList.add('is-fallback'));
-  };
-  if (document.readyState === 'complete') startWorld();
-  else window.addEventListener('load', startWorld, { once: true });
-
+  // Native scroll stays in the browser; the intro and interactions only react to it.
   import('./scroll-engine.js').then((module) => module.initSmoothScroll()).catch(() => {});
+  Promise.all([
+    import('./intro-engine.js'),
+    import('./interaction-engine.js')
+  ]).then(([introModule, interactionModule]) => {
+    introModule.initIntro();
+    interactionModule.initInteractions();
+  }).catch(() => {});
 
   document.querySelectorAll('.faq-q').forEach(btn => {
     btn.addEventListener('click', () => {
