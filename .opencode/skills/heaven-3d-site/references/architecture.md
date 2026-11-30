@@ -10,8 +10,9 @@ Never edit `server.js` or `apps-script/Code.gs` for UI/3D work. The backend alre
 
 `public/heaven-world.js` exports `initWorld(host)`.
 
-- Host: `#world-canvas`, fixed fullscreen, `z-index: 0`, `pointer-events: none`.
-- Renderer: local Three.js module from `vendor/three.module.min.js`; alpha, no clear color, ACES tone mapping, SRGB output.
+- Hosts: `#world-canvas` (background, fixed, `z-index: 0`) and `#world-models` (foreground, fixed, `z-index: 3`, below the rail/header/FAB). Both are `pointer-events: none`.
+- Two render layers from one persistent world: `bgScene` holds particles/auroras; `modelScene` holds every `[data-model]` group. This keeps models visible and sharp above the translucent glass text boards while particles stay behind the story.
+- Renderers: local Three.js module from `vendor/three.module.min.js`; alpha, no clear color, ACES tone mapping, SRGB output. Background DPR capped at `1.25`/`1.5`; model layer uses DPR `2` with antialiasing enabled for crisp small symbols.
 - Camera: orthographic in **pixel space** (`left=-w/2`, `right=w/2`, `top=h/2`, `bottom=-h/2`, `z=1000`). This lets DOM rectangles map directly to 3D positions.
 - Scene: ambient + directional + navy/gold/blue point lights.
 - Background group: two additive particle fields plus three additive glow sprites, slowly rotated and shifted by pointer and scroll progress.
@@ -21,10 +22,11 @@ Never edit `server.js` or `apps-script/Code.gs` for UI/3D work. The backend alre
 - Each animation frame calls `updateAnchors()`: `getBoundingClientRect()` maps each DOM anchor to camera coordinates, hides offscreen groups, and then applies pointer parallax, focus scaling, pulse decay, and slow group rotation.
 - `pointerdown` pulses the nearest visible interactive anchor.
 - Scroll progress comes from a lerped `window.scrollY` value and affects background drift and core rotation.
-- Phones are enabled, not disabled: DPR capped at `1.25` for coarse pointers and `1.7` otherwise, with reduced particle counts.
-- `prefers-reduced-motion` or missing WebGL adds `.is-fallback` and skips WebGL. `webglcontextlost` also switches to fallback.
+- Phones are enabled, not disabled: background DPR capped at `1.25` for coarse pointers and `1.5` otherwise, with reduced particle counts. The model layer always renders at DPR `2` with antialiasing.
+- Orbits are tilted ellipses with per-frame damped `position.lerp()`; models also breathe and bob on slow sine waves. All easing is frame-rate independent.
+- `prefers-reduced-motion` or missing WebGL adds `.is-fallback` to both hosts and skips WebGL. `webglcontextlost` on either renderer also switches to fallback.
 
-Do not split this into per-section canvases. One persistent world is the design.
+Do not split this into per-section canvases. One persistent world with two fixed render layers is the design.
 
 ## CSS layer
 
@@ -36,7 +38,7 @@ Do not split this into per-section canvases. One persistent world is the design.
 - `.orbit-rail` is fixed left on desktop and becomes a horizontal bottom bar at `max-width: 760px`.
 - `.support-fab` moves above the mobile rail.
 - `.model-anchor` is invisible (`pointer-events: none`) and only supplies a rectangle to the 3D world.
-- Cards use translucent navy glass (`rgba(9, 32, 59, 0.52)`), thin white borders, blur, and the existing shadow.
+- Cards use translucent navy glass (`rgba(9, 32, 59, 0.52)`), thin white borders, blur, and the existing shadow. Aurora ambience uses soft radial gradients with transform-only drift; avoid animated `filter: blur()` on large elements.
 - Old `.hero-3d` CSS and `three-hero.js` were removed. Do not restore them.
 
 ## Scroll engine

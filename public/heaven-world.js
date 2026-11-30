@@ -9,49 +9,66 @@ export function initWorld(host) {
   if (!host || host.dataset.ready === '1') return;
   host.dataset.ready = '1';
 
+  // One world, two layers: the particle field stays behind the story while the
+  // symbolic models float above the glass boards without washing out the text.
+  const modelHost = document.getElementById('world-models') || host;
+  const hosts = [host, modelHost];
+  const setFallback = () => hosts.forEach((el) => el.classList.add('is-fallback'));
+
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduced || !window.WebGLRenderingContext) {
-    host.classList.add('is-fallback');
+    setFallback();
     return;
   }
 
   const coarse = window.matchMedia('(pointer: coarse)').matches;
-  let renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({
-      antialias: !coarse,
+  const dpr = window.devicePixelRatio || 1;
+  const makeRenderer = (antialias, pixelRatio) => {
+    const r = new THREE.WebGLRenderer({
+      antialias,
       alpha: true,
       powerPreference: 'high-performance'
     });
+    r.setPixelRatio(Math.min(dpr, pixelRatio));
+    r.setClearColor(0x000000, 0);
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.08;
+    r.domElement.setAttribute('aria-hidden', 'true');
+    return r;
+  };
+  let bgRenderer, modelRenderer;
+  try {
+    bgRenderer = makeRenderer(false, coarse ? 1.25 : 1.5);
+    modelRenderer = makeRenderer(true, 2);
   } catch (err) {
-    host.classList.add('is-fallback');
+    setFallback();
     return;
   }
+  host.appendChild(bgRenderer.domElement);
+  modelHost.appendChild(modelRenderer.domElement);
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.2 : 1.5));
-  renderer.setClearColor(0x000000, 0);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
-  renderer.domElement.setAttribute('aria-hidden', 'true');
-  host.appendChild(renderer.domElement);
-
-  const scene = new THREE.Scene();
+  const bgScene = new THREE.Scene();
+  const modelScene = new THREE.Scene();
   let w = Math.max(1, window.innerWidth);
   let h = Math.max(1, window.innerHeight);
   const camera = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.1, 3000);
   camera.position.z = 1000;
 
-  scene.add(new THREE.AmbientLight(0x9dc8f2, 1.22));
-  const key = new THREE.DirectionalLight(0xffffff, 1.85);
-  key.position.set(180, 260, 480);
-  scene.add(key);
-  const goldLight = new THREE.PointLight(0xf2c46b, 17, 1400);
-  goldLight.position.set(-290, -120, 360);
-  scene.add(goldLight);
-  const blueLight = new THREE.PointLight(0x4fb3ee, 14, 1400);
-  blueLight.position.set(300, 210, 320);
-  scene.add(blueLight);
+  const addLights = (scene) => {
+    scene.add(new THREE.AmbientLight(0x9dc8f2, 1.22));
+    const key = new THREE.DirectionalLight(0xffffff, 1.85);
+    key.position.set(180, 260, 480);
+    scene.add(key);
+    const goldLight = new THREE.PointLight(0xf2c46b, 17, 1400);
+    goldLight.position.set(-290, -120, 360);
+    scene.add(goldLight);
+    const blueLight = new THREE.PointLight(0x4fb3ee, 14, 1400);
+    blueLight.position.set(300, 210, 320);
+    scene.add(blueLight);
+  };
+  addLights(bgScene);
+  addLights(modelScene);
 
   const disposables = new Set();
   const track = (resource) => { disposables.add(resource); return resource; };
@@ -100,7 +117,7 @@ export function initWorld(host) {
 
   // Living background: two particle fields + slow aurora sprites.
   const bg = new THREE.Group();
-  scene.add(bg);
+  bgScene.add(bg);
   const makeStars = (count, color, size, opacity) => {
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
@@ -384,7 +401,7 @@ export function initWorld(host) {
       pulse: 0,
       rect: null
     };
-    scene.add(group);
+    modelScene.add(group);
     return group;
   });
 
@@ -403,7 +420,8 @@ export function initWorld(host) {
   function resize() {
     w = Math.max(1, window.innerWidth);
     h = Math.max(1, window.innerHeight);
-    renderer.setSize(w, h, false);
+    bgRenderer.setSize(w, h, false);
+    modelRenderer.setSize(w, h, false);
     camera.left = -w / 2;
     camera.right = w / 2;
     camera.top = h / 2;
@@ -448,6 +466,7 @@ export function initWorld(host) {
   const clock = new THREE.Clock();
   let frame = 0;
   const easeFor = (rate, dt) => 1 - Math.pow(1 - rate, dt * 60);
+  const orbitTarget = new THREE.Vector3();
   const animate = () => {
     frame = requestAnimationFrame(animate);
     if (document.hidden) return;
@@ -455,6 +474,7 @@ export function initWorld(host) {
     const t = clock.elapsedTime;
     const slowEase = easeFor(0.03, dt);
     const mediumEase = easeFor(0.08, dt);
+    const orbitEase = easeFor(0.16, dt);
 
     pointer.x += (pointerTarget.x - pointer.x) * easeFor(0.11, dt);
     pointer.y += (pointerTarget.y - pointer.y) * easeFor(0.11, dt);
@@ -491,40 +511,54 @@ export function initWorld(host) {
 
       const floatX = pointer.x * 9 + dx * 0.032;
       const floatY = pointer.y * 7 + dy * 0.032;
+      const bob = Math.sin(t * 0.62 + index * 1.3) * 2.4;
       group.position.set(
         cx - w / 2 + floatX * (1 + data.focus * 0.4),
-        h / 2 - cy + floatY * (1 + data.focus * 0.4),
+        h / 2 - cy + floatY * (1 + data.focus * 0.4) + bob,
         0
       );
       const heroScale = data.el.classList.contains('hero-core-anchor') && w < 760 ? 0.62 : 1;
-      const scale = data.scale * heroScale * (1 + data.focus * (coarse ? 0.06 : 0.11) + data.pulse * 0.2);
+      const breathe = 1 + Math.sin(t * 0.85 + index * 0.7) * 0.016;
+      const scale = data.scale * heroScale * breathe * (1 + data.focus * (coarse ? 0.06 : 0.11) + data.pulse * 0.2);
       group.scale.setScalar(scale);
-      group.rotation.y = Math.sin(t * 0.38 + index) * 0.16 + pointer.x * 0.12 + data.focus * 0.45;
-      group.rotation.x = Math.cos(t * 0.31 + index) * 0.09 - pointer.y * 0.1;
-      group.rotation.z = Math.sin(t * 0.22 + index * 0.7) * 0.035;
+      group.rotation.y = Math.sin(t * 0.32 + index) * 0.16 + pointer.x * 0.12 + data.focus * 0.45;
+      group.rotation.x = Math.cos(t * 0.27 + index) * 0.09 - pointer.y * 0.1;
+      group.rotation.z = Math.sin(t * 0.18 + index * 0.7) * 0.035;
 
       group.children.forEach((child, childIndex) => {
         if (child.userData.spin) {
           child.rotation.z += (0.09 + childIndex * 0.03) * (1 + data.focus) * dt;
         }
         if (child.userData.orbit !== undefined) {
-          const angle = t * (0.34 + child.userData.orbit * 0.08) + child.userData.orbit * 2.1;
-          child.position.set(Math.cos(angle) * 1.05, Math.sin(angle) * 0.72, Math.sin(angle * 1.3) * 0.35);
+          // Damped, tilted elliptical orbit — no sudden direction changes.
+          const o = child.userData.orbit;
+          const angle = t * (0.24 + o * 0.055) + o * 2.094;
+          const tilt = 0.32 + o * 0.14;
+          const elevation = 0.68;
+          orbitTarget.set(
+            Math.cos(angle) * 1.02,
+            Math.sin(angle) * elevation * Math.cos(tilt),
+            Math.sin(angle) * elevation * Math.sin(tilt)
+          );
+          child.position.lerp(orbitTarget, orbitEase);
         }
       });
       if (data.type === 'core') group.rotation.y += progress * 0.3;
     });
 
-    renderer.render(scene, camera);
+    bgRenderer.render(bgScene, camera);
+    modelRenderer.render(modelScene, camera);
   };
 
-  renderer.domElement.addEventListener('webglcontextlost', (event) => {
+  const onContextLost = (event) => {
     event.preventDefault();
-    host.classList.add('is-fallback');
+    setFallback();
     cancelAnimationFrame(frame);
-  }, { once: true });
+  };
+  bgRenderer.domElement.addEventListener('webglcontextlost', onContextLost, { once: true });
+  modelRenderer.domElement.addEventListener('webglcontextlost', onContextLost, { once: true });
 
-  host.classList.add('is-ready');
+  hosts.forEach((el) => el.classList.add('is-ready'));
   animate();
 
   const dispose = () => {
@@ -534,8 +568,10 @@ export function initWorld(host) {
     window.removeEventListener('resize', resize);
     window.removeEventListener('scroll', onScroll);
     disposables.forEach((resource) => resource.dispose?.());
-    renderer.dispose();
-    if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
+    [bgRenderer, modelRenderer].forEach((r) => {
+      r.dispose();
+      if (r.domElement.parentNode) r.domElement.parentNode.removeChild(r.domElement);
+    });
   };
   window.addEventListener('pagehide', dispose, { once: true });
 }
