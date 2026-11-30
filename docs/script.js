@@ -56,7 +56,12 @@
         const distance = Math.abs(nearestY - focusY);
         if (distance < bestDistance) { bestDistance = distance; activeId = section.id; }
       });
-      orbitLinks.forEach(link => link.classList.toggle('active', link.getAttribute('href') === '#' + activeId));
+      orbitLinks.forEach((link) => {
+        const isActive = link.getAttribute('href') === '#' + activeId;
+        link.classList.toggle('active', isActive);
+        if (isActive) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      });
     };
     updateOrbit();
     window.addEventListener('scroll', updateOrbit, { passive: true });
@@ -113,6 +118,7 @@
     introModule.initIntro();
     interactionModule.initInteractions();
   }).catch(() => {});
+  import('./rating-engine.js?v=20261130-rating').then((module) => module.initRating()).catch(() => {});
 
   document.querySelectorAll('.faq-q').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -175,6 +181,7 @@
     if (!expDetails) return;
     expDetails.classList.toggle('is-visible', visible);
     expDetails.setAttribute('aria-hidden', String(!visible));
+    if ('inert' in expDetails) expDetails.inert = !visible;
     window.dispatchEvent(new Event('heaven:layout'));
     if (expText && !visible) { expText.value = ''; clearError('experience-text'); }
   };
