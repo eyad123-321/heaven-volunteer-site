@@ -8,7 +8,7 @@
   <title>HEAVEN — Admin Control Center</title>
   <link rel="icon" href="assets/logo.jpg" type="image/jpeg">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
-  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="admin.css?v=20261201-ratings">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to dashboard</a>
@@ -82,6 +82,7 @@
           <button class="side-item" type="button" data-view="accepted"><span>✓</span>Accepted<em id="side-accepted">0</em></button>
           <button class="side-item" type="button" data-view="rejected"><span>×</span>Rejected<em id="side-rejected">0</em></button>
           <button class="side-item" type="button" data-view="followup"><span>!</span>Needs follow-up<em id="side-followup">0</em></button>
+          <button class="side-item" type="button" data-view="ratings"><span>★</span>Visitor ratings<em id="side-ratings">0</em></button>
           <div class="side-divider"></div>
           <p class="side-label">Tools</p>
           <button class="side-item" type="button" id="sidebar-refresh"><span>↻</span>Sync now</button>
@@ -133,6 +134,25 @@
             <div class="apps-scroll-rail" id="apps-scroll-rail" aria-hidden="true"><i id="apps-scroll-thumb"></i></div>
             <div id="apps-list" class="apps-list"></div>
           </div>
+
+          <section class="panel ratings-panel" id="ratings-panel" aria-labelledby="ratings-title" hidden>
+            <div class="ratings-head">
+              <div class="ratings-intro">
+                <p class="ratings-kicker">Visitor feedback</p>
+                <h2 id="ratings-title">How the site feels</h2>
+                <p class="ratings-sub" id="ratings-sub">Ratings sent from the public site. Anonymous — no names or emails are stored.</p>
+              </div>
+              <div class="ratings-score" id="ratings-score" aria-live="polite">
+                <strong id="ratings-average">–</strong>
+                <span class="ratings-score-stars" id="ratings-stars" aria-hidden="true"></span>
+                <small id="ratings-count">No ratings yet</small>
+              </div>
+            </div>
+            <div class="ratings-bars" id="ratings-bars"></div>
+            <div class="ratings-list" id="ratings-list"></div>
+            <p class="ratings-empty empty" id="ratings-empty" hidden>No ratings yet. When a visitor rates the site, their stars and note will appear here.</p>
+            <p class="ratings-foot">Stars and the optional idea are saved in the <strong>Ratings</strong> tab of the Google Sheet. Nothing is sent to WhatsApp.</p>
+          </section>
         </div>
       </div>
     </section>
@@ -154,6 +174,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="admin.js"></script>
+  <script src="admin.js?v=20261201-ratings"></script>
 </body>
 </html>

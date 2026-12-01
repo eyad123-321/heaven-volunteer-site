@@ -335,7 +335,10 @@ button { cursor: pointer; }
   .toolbar-controls > .admin-field { flex: 1; }
   .app-head { flex-direction: column; }
   .app-status-wrap { justify-content: flex-start; }
-  .card-actions .btn { flex: 1 1 45%; }
+  .app-card, .stat { min-width: 0; }
+  .app-identity > div { min-width: 0; }
+  .app-name, .app-meta { overflow-wrap: anywhere; }
+  .card-actions .btn { flex: 1 1 100%; white-space: normal; text-align: center; }
   .detail-grid { grid-template-columns: 1fr; }
   .login-emblem { width: 180px; }
   .login-art .login-emblem-logo { width: 96px; height: 96px; }
@@ -354,4 +357,55 @@ button { cursor: pointer; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .stat, .app-card, .detail-card { transform: none !important; }
   .admin-orb-fallback, .connection-ring { animation: none !important; }
+}
+
+/* ============================================
+   Visitor ratings
+   ============================================ */
+.ratings-panel { padding: clamp(1.1rem, 3vw, 1.6rem); }
+.ratings-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1.2rem; flex-wrap: wrap; }
+.ratings-kicker { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--blue); }
+.ratings-head h2 { margin-top: 0.2rem; font-family: "Playfair Display", Georgia, serif; font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.15; color: var(--navy); }
+.ratings-sub { margin-top: 0.4rem; max-width: 48ch; color: var(--muted); font-size: 0.88rem; }
+.ratings-score { display: grid; justify-items: end; gap: 0.15rem; min-width: 118px; }
+.ratings-score strong { font-family: "Playfair Display", Georgia, serif; font-size: 2.6rem; line-height: 1; color: var(--navy); }
+.ratings-score-stars { color: var(--gold); letter-spacing: 0.12em; font-size: 1rem; }
+.ratings-score small { color: var(--muted); font-size: 0.78rem; font-weight: 700; }
+.ratings-bars { display: grid; gap: 0.45rem; margin: 1.3rem 0; padding: 1rem 1.1rem; background: #f8fbff; border: 1px solid var(--line); border-radius: 14px; }
+.ratings-bar-row { display: grid; grid-template-columns: 38px 1fr 28px; align-items: center; gap: 0.7rem; font-size: 0.8rem; color: var(--text-soft); }
+.ratings-bar-label { font-weight: 700; white-space: nowrap; }
+.ratings-bar-track { height: 8px; border-radius: 999px; background: rgba(7,26,50,0.08); overflow: hidden; }
+.ratings-bar-track i { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gold), #f6d79b); transition: width 0.75s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.ratings-bar-row b { text-align: right; font-size: 0.78rem; color: var(--muted); }
+.ratings-list { display: grid; gap: 0.7rem; }
+.rating-row { padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.rating-row-head { display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; }
+.rating-pill { color: #9a6b12; letter-spacing: 0.08em; font-size: 0.9rem; white-space: nowrap; }
+.rating-pill span { display: inline-block; color: #9fb0bf; }
+.rating-pill span.is-filled {
+  color: var(--gold);
+  animation: admin-star-arrive 0.5s cubic-bezier(0.2, 0.8, 0.3, 1.3) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes admin-star-arrive {
+  0% { opacity: 0; transform: translateY(8px) scale(0.4) rotate(-16deg); }
+  70% { opacity: 1; transform: translateY(-2px) scale(1.16) rotate(5deg); }
+  100% { opacity: 1; transform: none; }
+}
+.rating-row-head time { font-size: 0.72rem; color: var(--muted); }
+.rating-row p { margin-top: 0.4rem; color: var(--text-soft); font-size: 0.9rem; }
+.rating-row p.rating-row-note { color: var(--muted); font-style: italic; }
+.rating-idea span {
+  display: inline-block; margin-right: 0.35rem; padding: 0.12rem 0.45rem;
+  border-radius: 999px; background: rgba(242,196,107,0.22); color: #8a6118;
+  font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;
+}
+.rating-row small { display: inline-block; margin-top: 0.45rem; padding: 0.2rem 0.5rem; border-radius: 999px; background: var(--cream); color: var(--muted); font-size: 0.7rem; }
+.ratings-foot { margin-top: 1.1rem; padding-top: 0.9rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.75rem; }
+.ratings-empty { margin-top: 0.4rem; }
+
+@media (max-width: 640px) {
+  .ratings-head { gap: 0.8rem; }
+  .ratings-score { justify-items: start; }
+  .ratings-bar-row { grid-template-columns: 34px 1fr 24px; }
 }

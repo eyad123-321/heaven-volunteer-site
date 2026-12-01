@@ -20,6 +20,10 @@ const SHEET_NAME = 'Applications';
 // The first 15 columns are the original history. New fields are appended so existing rows are never changed.
 const HEADERS = ['id','name','number','age','email','experience','experienceDetails','more','status','submittedAt','updatedAt','acceptedAt','rejectedAt','acceptanceEmailSentAt','acceptanceEmailError','city','availability','hearAbout','skills','contactPreference','consent','rejectionEmailSentAt','rejectionEmailError'];
 
+// Visitor ratings live in their own tab so application rows are never touched.
+const RATINGS_SHEET_NAME = 'Ratings';
+const RATING_HEADERS = ['id','clientId','rating','note','page','createdAt','updatedAt'];
+
 function getSpreadsheet_() {
   const props = PropertiesService.getScriptProperties();
   const sheetId = clean_(props.getProperty('SHEET_ID') || '');
@@ -42,15 +46,16 @@ function getSpreadsheet_() {
   return created;
 }
 
-function ensureHeaders_(sheet) {
+function ensureHeaders_(sheet, headers) {
+  const list = headers || HEADERS;
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow(HEADERS);
+    sheet.appendRow(list);
     sheet.setFrozenRows(1);
     return;
   }
-  const width = Math.max(sheet.getLastColumn(), HEADERS.length);
+  const width = Math.max(sheet.getLastColumn(), list.length);
   const current = sheet.getRange(1, 1, 1, width).getValues()[0].map(v => String(v || '').trim());
-  const missing = HEADERS.filter(h => !current.includes(h));
+  const missing = list.filter(h => !current.includes(h));
   if (missing.length) {
     let col = Math.max(sheet.getLastColumn(), current.filter(Boolean).length) + 1;
     missing.forEach(h => { sheet.getRange(1, col++).setValue(h); });
@@ -63,6 +68,7 @@ function setup() {
   let sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
   ensureHeaders_(sheet);
+  getRatingsSheet_();
   PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId());
   return 'OK. Sheet URL: ' + ss.getUrl() + ' · Columns: ' + HEADERS.length;
 }
@@ -72,6 +78,14 @@ function getSheet_() {
   let sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
   ensureHeaders_(sheet);
+  return sheet;
+}
+
+function getRatingsSheet_() {
+  const ss = getSpreadsheet_();
+  let sheet = ss.getSheetByName(RATINGS_SHEET_NAME);
+  if (!sheet) sheet = ss.insertSheet(RATINGS_SHEET_NAME);
+  ensureHeaders_(sheet, RATING_HEADERS);
   return sheet;
 }
 
@@ -371,6 +385,77 @@ function handleList_(body) {
   return json_({ ok: true, applications: apps, config: { adminEmail: auth.cfg.adminEmail, whatsappNumber: auth.cfg.whatsappNumber, gmailConfigured: true } });
 }
 
+function findRatingRow_(sheet, clientId) {
+  if (!clientId) return -1;
+  const last = sheet.getLastRow();
+  if (last < 2) return -1;
+  const ids = sheet.getRange(2, 2, last - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]) === String(clientId)) return i + 2;
+  }
+  return -1;
+}
+
+function cleanPage_(value) {
+  const page = clean_(value).slice(0, 300);
+  return /^https?:\/\//i.test(page) ? page : '';
+}
+
+/**
+ * Public: one visitor's rating. The same browser updates its own row instead of
+ * creating duplicates, so "Update my rating" stays a single entry.
+ * Only stars, the optional note, the page and timestamps are stored.
+ */
+function handleRating_(body) {
+  const rating = Number(body.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return json_({ ok: false, error: 'Rating must be a whole number from 1 to 5.' });
+  }
+  const note = clean_(body.note).slice(0, 280);
+  const page = cleanPage_(body.page);
+  const clientId = clean_(body.clientId).slice(0, 80) || Utilities.getUuid();
+  const now = new Date().toISOString();
+  const sheet = getRatingsSheet_();
+  const row = findRatingRow_(sheet, clientId);
+  if (row !== -1) {
+    const existing = sheet.getRange(row, 1, 1, RATING_HEADERS.length).getValues()[0];
+    existing[1] = clientId;
+    existing[2] = rating;
+    existing[3] = note;
+    existing[4] = page;
+    existing[6] = now;
+    sheet.getRange(row, 1, 1, RATING_HEADERS.length).setValues([existing]);
+    return json_({ ok: true, updated: true });
+  }
+  sheet.appendRow([Utilities.getUuid(), clientId, rating, note, page, now, now]);
+  return json_({ ok: true });
+}
+
+/** Admin only: latest ratings plus an average and star breakdown. */
+function handleRatings_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const sheet = getRatingsSheet_();
+  const values = sheet.getDataRange().getValues();
+  const ratings = values.slice(1).map(r => ({
+    id: r[0] || '',
+    rating: Number(r[2] || 0),
+    note: r[3] || '',
+    page: r[4] || '',
+    createdAt: r[5] || r[6] || ''
+  })).filter(r => r.rating >= 1 && r.rating <= 5);
+  ratings.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const count = ratings.length;
+  const total = ratings.reduce((sum, r) => sum + r.rating, 0);
+  const breakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  ratings.forEach(r => { breakdown[r.rating] += 1; });
+  return json_({
+    ok: true,
+    ratings: ratings.slice(0, 200),
+    summary: { count, average: count ? Math.round((total / count) * 10) / 10 : 0, breakdown }
+  });
+}
+
 function handleSetStatus_(body) {
   const auth = requireAdmin_(body);
   if (!auth.ok) return json_({ ok: false, error: auth.error });
@@ -456,6 +541,8 @@ function doPost(e) {
     const body = parseBody_(e);
     const action = clean_(body.action || (e.parameter && e.parameter.action));
     if (action === 'submit') return handleSubmit_(body);
+    if (action === 'rating') return handleRating_(body);
+    if (action === 'ratings') return handleRatings_(body);
     if (action === 'setStatus') return handleSetStatus_(body);
     if (action === 'resendEmail') return handleResendEmail_(body);
     if (action === 'list') return handleList_(body);
@@ -470,6 +557,7 @@ function doGet(e) {
     const p = (e && e.parameter) || {};
     const action = clean_(p.action);
     if (action === 'list') return handleList_(p);
+    if (action === 'ratings') return handleRatings_(p);
     if (action === 'config') {
       const auth = requireAdmin_(p);
       if (!auth.ok) return json_({ ok: false, error: auth.error });

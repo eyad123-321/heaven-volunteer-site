@@ -118,7 +118,7 @@
     introModule.initIntro();
     interactionModule.initInteractions();
   }).catch(() => {});
-  import('./rating-engine.js?v=20261130-rating').then((module) => module.initRating()).catch(() => {});
+  import('./rating-engine.js?v=20261201-direct').then((module) => module.initRating()).catch(() => {});
 
   document.querySelectorAll('.faq-q').forEach(btn => {
     btn.addEventListener('click', () => {

@@ -13,7 +13,11 @@
     bulkBar: $('bulk-bar'), selectedCount: $('selected-count'), clearSelection: $('clear-selection'),
     scrollRail: $('apps-scroll-rail'), scrollThumb: $('apps-scroll-thumb'),
     drawer: $('detail-drawer'), drawerBackdrop: $('drawer-backdrop'), drawerClose: $('drawer-close'),
-    drawerTitle: $('drawer-title'), drawerBody: $('drawer-body')
+    drawerTitle: $('drawer-title'), drawerBody: $('drawer-body'),
+    ratingsPanel: $('ratings-panel'), ratingsSub: $('ratings-sub'), ratingsScore: $('ratings-score'),
+    ratingsAverage: $('ratings-average'), ratingsStars: $('ratings-stars'), ratingsCount: $('ratings-count'),
+    ratingsBars: $('ratings-bars'), ratingsList: $('ratings-list'), ratingsEmpty: $('ratings-empty'),
+    sideRatings: $('side-ratings')
   };
 
   const STORAGE_KEY = 'heaven-admin-password';
@@ -24,6 +28,9 @@
   let activeView = 'all';
   let autoTimer = null;
   let drawerId = null;
+  let ratings = [];
+  let ratingsLoaded = false;
+  let ratingsLoading = false;
 
   function getPass() { return sessionStorage.getItem(STORAGE_KEY) || ''; }
   function setPass(p) { sessionStorage.setItem(STORAGE_KEY, p); }
@@ -238,6 +245,100 @@
     return list;
   }
 
+  function ratingStars(value) {
+    const filled = Math.max(0, Math.min(5, Math.round(Number(value) || 0)));
+    return '★★★★★'.slice(0, filled) + '☆☆☆☆☆'.slice(0, 5 - filled);
+  }
+
+  function starSpans(value) {
+    const filled = Math.max(0, Math.min(5, Math.round(Number(value) || 0)));
+    return [1, 2, 3, 4, 5].map((n) => `<span class="${n <= filled ? 'is-filled' : ''}" style="--i:${n - 1}">${n <= filled ? '★' : '☆'}</span>`).join('');
+  }
+
+  function pageLabel(page) {
+    try {
+      const url = new URL(page);
+      return (url.pathname === '/' ? 'Home' : url.pathname) + (url.hash || '');
+    } catch (_) {
+      return page || '';
+    }
+  }
+
+  function renderRatings() {
+    if (!el.ratingsPanel) return;
+    const list = Array.isArray(ratings) ? ratings : [];
+    const count = list.length;
+    const total = list.reduce((sum, r) => sum + (Number(r.rating) || 0), 0);
+    const average = count ? total / count : 0;
+    const breakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    list.forEach(r => {
+      const n = Math.round(Number(r.rating) || 0);
+      if (breakdown[n] != null) breakdown[n] += 1;
+    });
+
+    if (el.sideRatings) el.sideRatings.textContent = String(count);
+    if (el.ratingsAverage) el.ratingsAverage.textContent = count ? average.toFixed(1) : '–';
+    if (el.ratingsStars) el.ratingsStars.textContent = ratingStars(average);
+    if (el.ratingsCount) el.ratingsCount.textContent = count ? `${count} rating${count === 1 ? '' : 's'}` : 'No ratings yet';
+    if (el.ratingsScore) {
+      el.ratingsScore.setAttribute('aria-label', count
+        ? `Average ${average.toFixed(1)} out of 5 from ${count} rating${count === 1 ? '' : 's'}`
+        : 'No ratings yet');
+    }
+
+    if (el.ratingsBars) {
+      el.ratingsBars.innerHTML = [5, 4, 3, 2, 1].map(n => {
+        const pct = count ? Math.round((breakdown[n] / count) * 100) : 0;
+        return `<div class="ratings-bar-row">
+          <span class="ratings-bar-label">${n} ★</span>
+          <span class="ratings-bar-track" aria-hidden="true"><i data-pct="${pct}"></i></span>
+          <b>${breakdown[n]}</b>
+        </div>`;
+      }).join('');
+      el.ratingsBars.hidden = count === 0;
+      if (window.requestAnimationFrame) {
+        requestAnimationFrame(() => {
+          el.ratingsBars.querySelectorAll('i[data-pct]').forEach(bar => {
+            bar.style.width = `${bar.dataset.pct}%`;
+          });
+        });
+      }
+    }
+
+    if (el.ratingsList) {
+      el.ratingsList.innerHTML = list.slice(0, 100).map(r => `
+        <article class="rating-row">
+          <div class="rating-row-head">
+            <span class="rating-pill" aria-label="${escapeHtml(String(r.rating))} out of 5">${starSpans(r.rating)}</span>
+            <time datetime="${escapeHtml(r.createdAt || '')}">${escapeHtml(fmtDate(r.createdAt))}</time>
+          </div>
+          ${r.note ? `<p class="rating-idea"><span>Idea</span> ${escapeHtml(r.note)}</p>` : '<p class="rating-row-note">No idea shared — this part is optional.</p>'}
+          ${r.page ? `<small>${escapeHtml(pageLabel(r.page))}</small>` : ''}
+        </article>`).join('');
+    }
+    if (el.ratingsEmpty) el.ratingsEmpty.hidden = count !== 0;
+  }
+
+  async function loadRatings(quiet = true) {
+    if (ratingsLoading) return;
+    ratingsLoading = true;
+    try {
+      const data = await api('ratings');
+      ratings = Array.isArray(data.ratings) ? data.ratings : [];
+      ratingsLoaded = true;
+      if (el.ratingsSub) el.ratingsSub.textContent = 'Ratings sent from the public site. Anonymous — no names or emails are stored.';
+      renderRatings();
+    } catch (err) {
+      ratingsLoaded = true;
+      ratings = [];
+      renderRatings();
+      if (el.ratingsSub) el.ratingsSub.textContent = 'Could not load ratings. Redeploy the Apps Script backend, then press Refresh.';
+      if (!quiet) showToast(err.message || 'Could not load ratings.');
+    } finally {
+      ratingsLoading = false;
+    }
+  }
+
   function renderStats() {
     const c = counts();
     el.stats.innerHTML = `
@@ -266,7 +367,7 @@
 
   function renderBulkBar() {
     if (!el.bulkBar) return;
-    el.bulkBar.hidden = selected.size === 0;
+    el.bulkBar.hidden = selected.size === 0 || activeView === 'ratings';
     if (el.selectedCount) el.selectedCount.textContent = String(selected.size);
   }
 
@@ -332,12 +433,22 @@
 
   function render() {
     renderStats();
+    const isRatings = activeView === 'ratings';
     const list = filteredApps();
     el.appsList.innerHTML = list.map(appCard).join('');
-    el.appsEmpty.hidden = list.length !== 0;
+    el.appsEmpty.hidden = isRatings || list.length !== 0;
+
+    const toolbar = document.querySelector('.toolbar-panel');
+    const rail = document.querySelector('.apps-rail-wrap');
+    if (toolbar) toolbar.hidden = isRatings;
+    if (rail) rail.hidden = isRatings;
+    if (el.ratingsPanel) el.ratingsPanel.hidden = !isRatings;
+
     renderBulkBar();
     const time = new Date().toLocaleTimeString();
     el.configInfo.textContent = `${apps.length} application${apps.length === 1 ? '' : 's'} loaded · WhatsApp ${config.whatsappNumber || '-'} · ${config.adminEmail || '-'} · Last sync ${time}`;
+    if (isRatings) renderRatings();
+    if (isRatings && !ratingsLoaded) loadRatings();
     if (window.requestAnimationFrame) requestAnimationFrame(updateScrollRail);
     else updateScrollRail();
   }
@@ -364,6 +475,7 @@
     el.dashboard.hidden = false;
     el.logout.hidden = false;
     el.loginError.textContent = '';
+    loadRatings();
   }
 
   el.loginForm?.addEventListener('submit', async (e) => {
@@ -394,12 +506,17 @@
     el.logout.hidden = true;
     el.password.value = '';
     apps = [];
+    ratings = [];
+    ratingsLoaded = false;
+    ratingsLoading = false;
+    activeView = 'all';
+    renderRatings();
     setConnection(false);
   });
 
   async function refresh() {
     el.refresh.disabled = true;
-    try { await load(true); showToast('Refreshed.'); }
+    try { await load(true); await loadRatings(true); showToast('Refreshed.'); }
     catch (err) { showToast(err.message || 'Refresh failed.'); }
     finally { el.refresh.disabled = false; }
   }
@@ -409,14 +526,33 @@
   el.autoRefresh?.addEventListener('change', () => {
     clearInterval(autoTimer);
     if (el.autoRefresh.checked) {
-      autoTimer = setInterval(() => { if (!el.dashboard.hidden) load(true).catch(() => {}); }, 60000);
+      autoTimer = setInterval(() => {
+        if (el.dashboard.hidden) return;
+        load(true).catch(() => {});
+        loadRatings(true);
+      }, 60000);
       showToast('Auto refresh on — every 60 seconds.');
     } else {
       showToast('Auto refresh off.');
     }
   });
 
+  function exportRatingsCSV() {
+    if (!ratings.length) { showToast('No ratings to export yet.'); return; }
+    const rows = [['Rating', 'Note', 'Page', 'Created at']];
+    ratings.forEach(r => rows.push([r.rating, r.note || '', r.page || '', r.createdAt || '']));
+    const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `heaven-ratings-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`${ratings.length} rating${ratings.length === 1 ? '' : 's'} exported.`);
+  }
+
   function exportCSV() {
+    if (activeView === 'ratings') { exportRatingsCSV(); return; }
     const list = filteredApps();
     if (!list.length) { showToast('Nothing to export in this view.'); return; }
     const rows = [['Name', 'Number', 'Age', 'Email', 'City', 'Availability', 'Preferred contact', 'Skills', 'Experience', 'Experience details', 'Message', 'Status', 'Submitted', 'ID']];
@@ -442,6 +578,12 @@
     });
   }
 
+  function leaveRatings() {
+    if (activeView !== 'ratings') return;
+    activeView = 'all';
+    updateSidebarActive();
+  }
+
   document.querySelectorAll('.side-item[data-view]').forEach(btn => {
     btn.addEventListener('click', () => {
       activeView = btn.dataset.view;
@@ -455,8 +597,8 @@
     updateSidebarActive();
     render();
   });
-  el.search?.addEventListener('input', render);
-  el.sort?.addEventListener('change', render);
+  el.search?.addEventListener('input', () => { leaveRatings(); render(); });
+  el.sort?.addEventListener('change', () => { leaveRatings(); render(); });
   el.clearSelection?.addEventListener('click', () => { selected.clear(); render(); });
 
   el.appsList?.addEventListener('change', (e) => {

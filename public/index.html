@@ -19,7 +19,7 @@
   <title>HEAVEN — Kindness, in motion</title>
   <link rel="icon" href="assets/logo.jpg" type="image/jpeg">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
-  <link rel="stylesheet" href="styles.css?v=20261130-rating">
+  <link rel="stylesheet" href="styles.css?v=20261201-direct">
   <script>document.documentElement.classList.add('js');</script>
   <script type="application/ld+json">
     {
@@ -545,7 +545,7 @@
             <h2 id="rating-title">How was your visit?</h2>
           </div>
         </div>
-        <p class="rating-copy" id="rating-copy">Pick a star and tell us what to add next. It takes about ten seconds — and it makes us smile.</p>
+        <p class="rating-copy" id="rating-copy">Pick a star and share an idea if you like. It takes about ten seconds and goes straight to our team.</p>
         <p class="rating-returning" id="rating-returning" hidden></p>
 
         <fieldset class="rating-stars">
@@ -573,25 +573,24 @@
           <button type="button" class="btn btn-primary" id="rating-send" disabled>Pick a star first</button>
           <button type="button" class="rating-later" id="rating-later">Maybe later</button>
         </div>
-        <p class="rating-foot">Your rating opens in WhatsApp, ready to send to the HEAVEN team. Nothing is posted publicly.</p>
+        <p class="rating-foot">Your stars and idea go straight to the HEAVEN team. Nothing is posted publicly and no message is sent from your phone.</p>
       </div>
 
       <div class="rating-thanks" id="rating-thanks" hidden>
         <span class="rating-smile" aria-hidden="true">🙂</span>
         <h2 id="rating-thanks-title" tabindex="-1">Thank you!</h2>
-        <p id="rating-thanks-copy">Your rating is ready in WhatsApp. Press send there and it will reach the HEAVEN team.</p>
+        <div class="rating-thanks-stars" id="rating-thanks-stars" aria-hidden="true"></div>
+        <p id="rating-thanks-copy" aria-live="polite">Your rating is being saved…</p>
         <div class="rating-actions">
-          <a class="rating-wa" id="rating-wa" href="#" target="_blank" rel="noopener">Open WhatsApp again</a>
-          <button type="button" class="btn btn-quiet" id="rating-copy">Copy my feedback</button>
-          <button type="button" class="rating-later" id="rating-thanks-close">Close</button>
+          <button type="button" class="btn btn-primary" id="rating-thanks-close">Done</button>
         </div>
-        <p class="rating-foot" id="rating-copy-status" aria-live="polite"></p>
+        <p class="rating-foot">You can update your rating any time from “Rate this site” in the footer.</p>
       </div>
     </section>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" aria-hidden="true"></div>
   <script src="config.js"></script>
-  <script src="script.js?v=20261130-rating"></script>
+  <script src="script.js?v=20261201-direct"></script>
 </body>
 </html>

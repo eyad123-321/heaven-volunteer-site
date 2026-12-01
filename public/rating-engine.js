@@ -2,8 +2,8 @@
  * HEAVEN — a small rating prompt for visitors who stay a little while.
  *
  * The prompt appears after 13 seconds of actual visible time on the page.
- * The rating is kept on this device and opened in WhatsApp so the HEAVEN
- * team can read it without any new backend or account.
+ * Stars and the optional idea go straight to the Apps Script backend, which
+ * stores them in the Ratings tab shown in the admin panel. No WhatsApp step.
  */
 export function initRating() {
   const layer = document.getElementById('rating-layer');
@@ -19,19 +19,17 @@ export function initRating() {
   const counter = document.getElementById('rating-counter');
   const scale = document.getElementById('rating-scale');
   const returning = document.getElementById('rating-returning');
-  const stars = Array.from(layer.querySelectorAll('input[name="site-rating"]'));
   const thanksCopy = document.getElementById('rating-thanks-copy');
-  const wa = document.getElementById('rating-wa');
-  const copyBtn = document.getElementById('rating-copy');
-  const copyStatus = document.getElementById('rating-copy-status');
+  const thanksStars = document.getElementById('rating-thanks-stars');
   const thanksClose = document.getElementById('rating-thanks-close');
   const footerRate = document.getElementById('footer-rate');
 
+  const API = window.HEAVEN_API_URL || '';
   const KEY = 'heaven-site-rating-v1';
   const SESSION_KEY = 'heaven-site-rating-shown';
   const SHOW_AFTER = 13000;
   const DISMISS_DAYS = 30;
-  const SUPPORT = 'https://wa.me/201223572301';
+  const RETRY_MS = 30000;
   const LABELS = {
     1: 'We can do better',
     2: 'Needs a little work',
@@ -41,13 +39,15 @@ export function initRating() {
   };
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  const stars = Array.from(layer.querySelectorAll('input[name="site-rating"]'));
   let elapsed = 0;
   let lastTick = performance.now();
   let timer = 0;
+  let retryTimer = 0;
   let closeTimer = 0;
   let isOpen = false;
+  let sending = false;
   let lastFocus = null;
-  let lastMessage = '';
   let deferred = false;
 
   const readState = () => {
@@ -62,6 +62,11 @@ export function initRating() {
   const markSession = () => {
     try { sessionStorage.setItem(SESSION_KEY, '1'); } catch (_) {}
   };
+  const newClientId = () => {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+    return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  };
+  const clientId = () => readState()?.clientId || newClientId();
   const selected = () => stars.find((radio) => radio.checked)?.value || '';
   const noteValue = () => (note?.value || '').trim();
   const stopTimer = () => {
@@ -85,11 +90,40 @@ export function initRating() {
     if (counter && note) counter.textContent = `${note.value.length} / 280`;
   }
 
+  function animateSelection(value) {
+    if (reduced || !value) return;
+    stars.forEach((star) => {
+      const label = star.nextElementSibling;
+      if (!label) return;
+      label.classList.remove('star-pop');
+      if (Number(star.value) <= Number(value)) {
+        label.style.setProperty('--i', String(Number(star.value) - 1));
+        void label.offsetWidth;
+        label.classList.add('star-pop');
+      }
+    });
+  }
+
+  function renderThanksStars(value) {
+    if (!thanksStars) return;
+    thanksStars.innerHTML = [1, 2, 3, 4, 5].map((n) => {
+      const filled = n <= Number(value);
+      return `<span class="${filled ? 'is-filled' : ''}" style="--i:${n - 1}">${filled ? '★' : '☆'}</span>`;
+    }).join('');
+  }
+
+  function thanksMessage(saved) {
+    const value = selected();
+    const label = `${value} star${value === '1' ? '' : 's'}${noteValue() ? ' and idea' : ''}`;
+    return saved
+      ? `Your ${label} are saved — our team can see them now.`
+      : `Your ${label} are saved on this device. We'll send them as soon as the connection is back.`;
+  }
+
   function resetViews() {
     layer.classList.remove('is-thanks');
     if (formView) formView.hidden = false;
     if (thanksView) thanksView.hidden = true;
-    if (copyStatus) copyStatus.textContent = '';
     card.setAttribute('aria-labelledby', 'rating-title');
     card.setAttribute('aria-describedby', 'rating-copy');
   }
@@ -197,27 +231,12 @@ export function initRating() {
     }
   }
 
-  function buildMessage() {
-    const value = selected();
-    return [
-      'HEAVEN website feedback',
-      `Rating: ${value} / 5 — ${LABELS[value]}`,
-      `What to add next: ${noteValue() || '(no note)'}`,
-      `Page: ${location.origin}${location.pathname}`
-    ].join('\n');
-  }
-
-  const whatsappUrl = (message) => `${SUPPORT}?text=${encodeURIComponent(message)}`;
-
-  function showThanks() {
+  function showThanks(saved) {
     layer.classList.add('is-thanks');
     if (formView) formView.hidden = true;
     if (thanksView) thanksView.hidden = false;
-    const value = selected();
-    if (thanksCopy) {
-      thanksCopy.textContent = `You rated us ${value} / 5. WhatsApp is open with your message — press send there and it will reach the HEAVEN team.`;
-    }
-    if (wa) wa.href = whatsappUrl(lastMessage);
+    if (thanksCopy) thanksCopy.textContent = thanksMessage(saved);
+    renderThanksStars(selected());
     card.setAttribute('aria-labelledby', 'rating-thanks-title');
     card.removeAttribute('aria-describedby');
     const thanksTitle = document.getElementById('rating-thanks-title');
@@ -227,38 +246,74 @@ export function initRating() {
     });
   }
 
-  function submit() {
+  function updateThanks(saved) {
+    if (!isOpen || !layer.classList.contains('is-thanks')) return;
+    if (thanksCopy) thanksCopy.textContent = thanksMessage(saved);
+  }
+
+  function stopRetry() {
+    if (retryTimer) { clearInterval(retryTimer); retryTimer = 0; }
+  }
+
+  function startRetry() {
+    if (!API || retryTimer) return;
+    retryTimer = setInterval(() => {
+      const state = readState();
+      if (state?.status !== 'rated' || state.synced) { stopRetry(); return; }
+      sendRating(state);
+    }, RETRY_MS);
+  }
+
+  async function sendRating(snapshot) {
+    if (!API || sending || !snapshot || snapshot.status !== 'rated') return false;
+    sending = true;
+    try {
+      const res = await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'rating',
+          clientId: snapshot.clientId,
+          rating: Number(snapshot.rating),
+          note: snapshot.note || '',
+          page: snapshot.page || `${location.origin}${location.pathname}`
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) throw new Error(data.error || 'Could not save');
+      const current = readState();
+      // Only mark this exact submission as synced; a newer rating keeps waiting.
+      if (current && current.at === snapshot.at && current.clientId === snapshot.clientId) {
+        saveState({ ...current, synced: true, sentAt: Date.now() });
+      }
+      stopRetry();
+      updateThanks(true);
+      return true;
+    } catch (_) {
+      updateThanks(false);
+      startRetry();
+      return false;
+    } finally {
+      sending = false;
+    }
+  }
+
+  async function submit() {
     const value = selected();
     if (!value) return;
-    lastMessage = buildMessage();
-    saveState({
+    const snapshot = {
       status: 'rated',
       rating: Number(value),
       note: noteValue(),
+      clientId: clientId(),
       at: Date.now(),
-      sentAt: Date.now()
-    });
-
-    // Programmatic click keeps the user gesture, so the WhatsApp tab can open.
-    const link = document.createElement('a');
-    link.href = whatsappUrl(lastMessage);
-    link.target = '_blank';
-    link.rel = 'noopener';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    showThanks();
-  }
-
-  async function copyMessage() {
-    const text = lastMessage || buildMessage();
-    try {
-      await navigator.clipboard.writeText(text);
-      if (copyStatus) copyStatus.textContent = 'Copied — you can paste it anywhere.';
-    } catch (_) {
-      if (copyStatus) copyStatus.textContent = 'Copy did not work. You can still use the WhatsApp button above.';
-    }
+      page: `${location.origin}${location.pathname}`,
+      synced: false
+    };
+    saveState(snapshot);
+    if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = 'Saving…'; }
+    showThanks(false);
+    await sendRating(snapshot);
   }
 
   function formHasDraft() {
@@ -345,15 +400,28 @@ export function initRating() {
   // Time in a background tab does not count toward the 13 seconds.
   document.addEventListener('visibilitychange', () => { lastTick = performance.now(); });
 
-  stars.forEach((star) => star.addEventListener('change', paint));
+  stars.forEach((star) => star.addEventListener('change', () => {
+    paint();
+    animateSelection(star.value);
+  }));
   note?.addEventListener('input', paint);
   sendBtn?.addEventListener('click', submit);
   laterBtn?.addEventListener('click', close);
   thanksClose?.addEventListener('click', close);
-  copyBtn?.addEventListener('click', copyMessage);
   closeBtn?.addEventListener('click', close);
   layer.querySelectorAll('[data-rating-close]').forEach((el) => el.addEventListener('click', close));
   footerRate?.addEventListener('click', () => open('footer'));
+
+  // A rating saved while offline is delivered as soon as the site is back.
+  window.addEventListener('online', () => {
+    const state = readState();
+    if (state?.status === 'rated' && !state.synced) sendRating(state);
+  });
+
+  const pending = readState();
+  if (pending?.status === 'rated' && !pending.synced) {
+    setTimeout(() => sendRating(pending), 800);
+  }
 
   paint();
 }
