@@ -111,14 +111,14 @@
   import('./scroll-engine.js').then((module) => module.initSmoothScroll()).catch(() => {});
   Promise.all([
     import('./background-engine.js'),
-    import('./intro-engine.js'),
+    import('./intro-engine.js?v=20261201-story'),
     import('./interaction-engine.js')
   ]).then(([backgroundModule, introModule, interactionModule]) => {
     backgroundModule.initBackground();
     introModule.initIntro();
     interactionModule.initInteractions();
   }).catch(() => {});
-  import('./rating-engine.js?v=20261201-direct').then((module) => module.initRating()).catch(() => {});
+  import('./rating-engine.js?v=20261201-story').then((module) => module.initRating()).catch(() => {});
 
   document.querySelectorAll('.faq-q').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -221,6 +221,7 @@
     clearAllErrors();
     let ok = true;
     const checked = (name) => form.querySelector(`input[name="${name}"]:checked`)?.value || '';
+    const checkedList = (name) => Array.from(form.querySelectorAll(`input[name="${name}"]:checked`)).map(el => el.value.trim()).filter(Boolean);
     const name = fld('name').value.trim();
     const number = fld('number').value.trim();
     const age = fld('age').value.trim();
@@ -237,6 +238,9 @@
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError('email', 'Please enter a valid email address.'); ok = false; }
     if (!city) { setError('city', 'Please tell us your city or area.'); ok = false; }
     if (!availability) { setError('availability', 'Please choose your availability.'); ok = false; }
+    if (!checkedList('skills').length) { setError('skills', 'Please choose at least one role.'); ok = false; }
+    if (!fld('past').value.trim()) { setError('past', 'Please tell us a little about what you did before.'); ok = false; }
+    if (!fld('idea').value.trim()) { setError('idea', 'Please share your idea — big or small.'); ok = false; }
     if (!checked('contactPreference')) { setError('contactPreference', 'Please choose how we should contact you.'); ok = false; }
     if (!checked('experience')) { setError('experience', 'Please select an option.'); ok = false; }
     if (checked('experience') === 'yes' && !expText.value.trim()) {
@@ -258,10 +262,14 @@
   function buildMore(base) {
     const lines = [];
     if (base.more) lines.push(`About me: ${base.more}`);
+    if (base.past) lines.push(`Past: ${base.past}`);
+    if (base.talents?.length) lines.push(`Talents: ${base.talents.join(', ')}`);
+    if (base.idea) lines.push(`My idea: ${base.idea}`);
+    if (base.businessIdea) lines.push(`Business / project to grow: ${base.businessIdea}`);
     if (base.city) lines.push(`City / area: ${base.city}`);
     if (base.availability) lines.push(`Availability: ${base.availability}`);
     if (base.hearAbout) lines.push(`Heard about us: ${base.hearAbout}`);
-    if (base.skills?.length) lines.push(`Skills: ${base.skills.join(', ')}`);
+    if (base.skills?.length) lines.push(`Skills / roles: ${base.skills.join(', ')}`);
     if (base.contactPreference) lines.push(`Preferred contact: ${base.contactPreference}`);
     lines.push('Consent: Yes - HEAVEN may use these details only to contact me about volunteering.');
     return lines.join('\n');
@@ -279,6 +287,10 @@
       availability: fld('availability').value.trim(),
       hearAbout: fld('hearAbout').value.trim(),
       skills: checkedValues('skills'),
+      past: fld('past').value.trim(),
+      talents: checkedValues('talents'),
+      idea: fld('idea').value.trim(),
+      businessIdea: fld('businessIdea').value.trim(),
       contactPreference: form.querySelector('input[name="contactPreference"]:checked')?.value || '',
       experience: form.querySelector('input[name="experience"]:checked')?.value || '',
       experienceDetails: expText.value.trim(),

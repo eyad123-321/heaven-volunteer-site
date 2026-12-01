@@ -130,16 +130,20 @@ export function initRating() {
 
   function prefill() {
     const state = readState();
+    const defaultStar = stars.find((radio) => radio.value === '5');
     if (state?.status === 'rated' && state.rating) {
       const input = stars.find((radio) => radio.value === String(state.rating));
       if (input) input.checked = true;
+      else if (defaultStar) defaultStar.checked = true;
       if (note && state.note && !note.value.trim()) note.value = state.note;
       if (returning) {
         returning.hidden = false;
         returning.textContent = `Welcome back — you rated us ${state.rating} / 5 last time. You can update it below.`;
       }
-    } else if (returning) {
-      returning.hidden = true;
+    } else {
+      // Five stars is the friendly starting point until the visitor changes it.
+      if (defaultStar) defaultStar.checked = true;
+      if (returning) returning.hidden = true;
     }
     paint();
   }

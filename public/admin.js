@@ -131,12 +131,17 @@
     const result = {
       city: app.city || '', availability: app.availability || '', hearAbout: app.hearAbout || '',
       skills: app.skills || '', contactPreference: app.contactPreference || '',
-      consent: app.consent || '', message: app.message || ''
+      consent: app.consent || '', message: app.message || '',
+      past: '', talents: '', idea: '', business: ''
     };
     const map = {
       'about me': 'message', 'message': 'message', 'more about them': 'message',
       'city / area': 'city', 'city': 'city', 'availability': 'availability',
-      'heard about us': 'hearAbout', 'skills': 'skills',
+      'heard about us': 'hearAbout', 'skills': 'skills', 'skills / roles': 'skills',
+      'past': 'past', 'what did you do in the past': 'past',
+      'talents': 'talents',
+      'my idea': 'idea', 'idea': 'idea',
+      'business / project to grow': 'business', 'business idea': 'business', 'business founding': 'business',
       'preferred contact': 'contactPreference', 'contact preference': 'contactPreference',
       'consent': 'consent'
     };
@@ -172,10 +177,14 @@
       `City / area: ${x.city || '-'}`,
       `Availability: ${x.availability || '-'}`,
       `Preferred contact: ${x.contactPreference || '-'}`,
-      `Skills: ${x.skills || '-'}`,
+      `Skills / roles: ${x.skills || '-'}`,
       `Heard about us: ${x.hearAbout || '-'}`,
       `Experience: ${app.experience === 'yes' ? 'Yes' : 'No'}`,
       `Experience details: ${app.experience === 'yes' ? (app.experienceDetails || '-') : '-'}`,
+      `Past: ${x.past || '-'}`,
+      `Talents: ${x.talents || '-'}`,
+      `My idea: ${x.idea || '-'}`,
+      `Business / project to grow: ${x.business || '-'}`,
       `About them: ${x.message || '-'}`,
       `Submitted: ${fmtDate(app.submittedAt)}`,
       `Status: ${app.status || 'pending'}`,
@@ -233,7 +242,7 @@
       if (!['all', 'followup'].includes(view) && a.status !== view) return false;
       if (!q) return true;
       const x = parseExtra(a);
-      return [a.name, a.email, a.number, a.age, x.city, x.availability, x.skills, x.contactPreference, a.more]
+      return [a.name, a.email, a.number, a.age, x.city, x.availability, x.skills, x.talents, x.idea, x.business, x.contactPreference, a.more]
         .join(' ').toLowerCase().includes(q);
     });
     const sort = el.sort?.value || 'newest';
@@ -394,7 +403,9 @@
     const status = app.status || 'pending';
     const wa = escapeHtml(adminWaLink(app));
     const ask = escapeHtml(volunteerRequestLink(app));
-    const snippet = x.message ? x.message.replace(/\s+/g, ' ').slice(0, 180) : (app.more || 'No message yet.');
+    const snippet = x.idea
+      ? `💡 ${x.idea.replace(/\s+/g, ' ').slice(0, 180)}`
+      : (x.message ? x.message.replace(/\s+/g, ' ').slice(0, 180) : (app.more || 'No message yet.'));
     return `<article class="app-card ${selected.has(app.id) ? 'selected' : ''}" data-id="${escapeHtml(app.id)}">
       <div class="app-head">
         <div class="app-identity">
@@ -555,10 +566,10 @@
     if (activeView === 'ratings') { exportRatingsCSV(); return; }
     const list = filteredApps();
     if (!list.length) { showToast('Nothing to export in this view.'); return; }
-    const rows = [['Name', 'Number', 'Age', 'Email', 'City', 'Availability', 'Preferred contact', 'Skills', 'Experience', 'Experience details', 'Message', 'Status', 'Submitted', 'ID']];
+    const rows = [['Name', 'Number', 'Age', 'Email', 'City', 'Availability', 'Preferred contact', 'Skills / roles', 'Experience', 'Experience details', 'Past', 'Talents', 'Idea', 'Business / project', 'Message', 'Status', 'Submitted', 'ID']];
     list.forEach(a => {
       const x = parseExtra(a);
-      rows.push([a.name, a.number, a.age, a.email, x.city, x.availability, x.contactPreference, x.skills, a.experience, a.experienceDetails, x.message, a.status, a.submittedAt, a.id]);
+      rows.push([a.name, a.number, a.age, a.email, x.city, x.availability, x.contactPreference, x.skills, a.experience, a.experienceDetails, x.past, x.talents, x.idea, x.business, x.message, a.status, a.submittedAt, a.id]);
     });
     const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -696,8 +707,12 @@
           <div class="detail-item"><strong>Availability</strong><span>${escapeHtml(x.availability || '-')}</span></div>
           <div class="detail-item"><strong>Experience</strong><span>${app.experience === 'yes' ? 'Yes' : 'No'}</span></div>
           <div class="detail-item full"><strong>Experience details</strong><span>${escapeHtml(app.experience === 'yes' ? (app.experienceDetails || '-') : 'No previous experience reported')}</span></div>
-          <div class="detail-item full"><strong>Skills</strong><span>${escapeHtml(x.skills || '-')}</span></div>
+          <div class="detail-item full"><strong>Skills / roles</strong><span>${escapeHtml(x.skills || '-')}</span></div>
           <div class="detail-item full"><strong>Heard about us</strong><span>${escapeHtml(x.hearAbout || '-')}</span></div>
+          <div class="detail-item full"><strong>What they did in the past</strong><span>${escapeHtml(x.past || '-')}</span></div>
+          <div class="detail-item full"><strong>Talents</strong><span>${escapeHtml(x.talents || '-')}</span></div>
+          <div class="detail-item full"><strong>Their idea</strong><span>${escapeHtml(x.idea || '-')}</span></div>
+          <div class="detail-item full"><strong>Business / project to grow</strong><span>${escapeHtml(x.business || '-')}</span></div>
           <div class="detail-item full"><strong>About them</strong><span>${escapeHtml(x.message || app.more || '-')}</span></div>
           <div class="detail-item full"><strong>Consent</strong><span>${escapeHtml(x.consent || 'Given in application')}</span></div>
         </div>
