@@ -464,9 +464,8 @@ h1, h2, h3, h4, p { margin: 0; }
 .hero-light {
   position: absolute;
   inset: -20%;
-  background: radial-gradient(circle at 50% 50%, rgba(216, 192, 143, 0.16), rgba(120, 160, 200, 0.05) 38%, transparent 66%);
+  background: radial-gradient(circle at 50% 50%, rgba(216, 192, 143, 0.08), transparent 52%);
   transform: translate3d(var(--hero-lx, 0px), var(--hero-ly, 0px), 0);
-  mix-blend-mode: screen;
   pointer-events: none;
 }
 .hero-orbit {
@@ -1612,8 +1611,8 @@ h1, h2, h3, h4, p { margin: 0; }
 
 .site-header {
   background: linear-gradient(180deg, rgba(9, 24, 43, 0.74), rgba(9, 24, 43, 0.4)) !important;
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   border-bottom-color: rgba(247, 243, 236, 0.14) !important;
   box-shadow: 0 16px 46px rgba(9, 24, 43, 0.18), inset 0 -1px 0 rgba(247, 243, 236, 0.08) !important;
 }
@@ -1803,28 +1802,28 @@ h1, h2, h3, h4, p { margin: 0; }
 .ambient-depth span {
   position: absolute;
   display: block;
-  width: 62vmax;
-  height: 62vmax;
+  width: 48vmax;
+  height: 48vmax;
   border-radius: 50%;
-  opacity: 0.5;
-  animation: depth-drift 34s var(--ease-soft) infinite alternate;
+  opacity: 0.35;
+  animation: depth-drift 42s var(--ease-soft) infinite alternate;
   will-change: transform;
 }
 .depth-one {
-  top: -18vmax;
-  left: -14vmax;
-  background: radial-gradient(circle, rgba(49, 92, 140, 0.22), rgba(49, 92, 140, 0.06) 46%, transparent 68%);
-  animation: depth-drift 34s var(--ease-soft) infinite alternate;
+  top: -14vmax;
+  left: -10vmax;
+  background: radial-gradient(circle, rgba(49, 92, 140, 0.18), transparent 52%);
+  animation: depth-drift 42s var(--ease-soft) infinite alternate;
 }
 .depth-two {
-  right: -22vmax;
-  bottom: -26vmax;
-  background: radial-gradient(circle, rgba(198, 173, 131, 0.14), rgba(198, 173, 131, 0.04) 48%, transparent 70%);
-  animation: depth-drift 46s var(--ease-soft) infinite alternate-reverse;
+  right: -18vmax;
+  bottom: -22vmax;
+  background: radial-gradient(circle, rgba(198, 173, 131, 0.11), transparent 54%);
+  animation: depth-drift 52s var(--ease-soft) infinite alternate-reverse;
 }
 @keyframes depth-drift {
   from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(3vmax, 4vmax, 0) scale(1.06); }
+  to { transform: translate3d(2vmax, 3vmax, 0) scale(1.03); }
 }
 
 /* ---------- hero: cinematic entrance ---------- */
