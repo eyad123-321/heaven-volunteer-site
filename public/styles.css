@@ -176,15 +176,15 @@ h1, h2, h3, h4, p { margin: 0; }
   background: var(--champagne);
   box-shadow: 0 0 0 4px rgba(198, 173, 131, 0.12);
 }
-.section-kicker { color: #9a7f52; }
+.section-kicker { color: var(--champagne); }
 .section-kicker-light { color: var(--champagne); }
 
 .section-title {
   font-family: var(--display);
   font-weight: 500;
-  font-size: clamp(2rem, 4.6vw, 3.5rem);
-  line-height: 1.08;
-  letter-spacing: -0.015em;
+  font-size: clamp(2rem, 4.2vw, 2.8rem);
+  line-height: 1.12;
+  letter-spacing: -0.01em;
   color: var(--navy-deep);
   max-width: 18ch;
 }
@@ -432,7 +432,7 @@ h1, h2, h3, h4, p { margin: 0; }
    ============================================================ */
 .hero {
   position: relative;
-  height: 540vh;
+  height: auto; min-height: 560px;
   background: transparent;
   color: var(--ivory);
 }
@@ -474,13 +474,13 @@ h1, h2, h3, h4, p { margin: 0; }
   border: 1px solid rgba(198, 173, 131, 0.14);
   pointer-events: none;
 }
-.orbit-one { width: 78vmin; height: 78vmin; right: -12vmin; top: 8%; animation: orbit-drift 26s ease-in-out infinite alternate; }
-.orbit-two { width: 56vmin; height: 56vmin; right: 2vmin; top: 22%; border-style: dashed; opacity: 0.6; animation: orbit-drift 34s ease-in-out infinite alternate-reverse; }
-.orbit-three { width: 100vmin; height: 100vmin; right: -24vmin; top: -6%; opacity: 0.4; }
+.orbit-one { width: 70vmin; height: 70vmin; right: -10vmin; top: 8%; animation: orbit-drift 28s ease-in-out infinite alternate; }
+.orbit-two { width: 50vmin; height: 50vmin; right: 2vmin; top: 22%; border-style: dashed; opacity: 0.55; animation: orbit-drift 36s ease-in-out infinite alternate-reverse; }
+.orbit-three { width: 90vmin; height: 90vmin; right: -20vmin; top: -6%; opacity: 0.38; }
 
 @keyframes orbit-drift {
   from { transform: rotate(0deg) scale(1); }
-  to { transform: rotate(8deg) scale(1.04); }
+  to { transform: rotate(6deg) scale(1.03); }
 }
 
 .hero-emblem {
