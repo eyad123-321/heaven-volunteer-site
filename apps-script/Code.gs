@@ -18,11 +18,31 @@
 
 const SHEET_NAME = 'Applications';
 // The first 15 columns are the original history. New fields are appended so existing rows are never changed.
-const HEADERS = ['id','name','number','age','email','experience','experienceDetails','more','status','submittedAt','updatedAt','acceptedAt','rejectedAt','acceptanceEmailSentAt','acceptanceEmailError','city','availability','hearAbout','skills','contactPreference','consent','rejectionEmailSentAt','rejectionEmailError'];
+const HEADERS = ['id','name','number','age','email','experience','experienceDetails','more','status','submittedAt','updatedAt','acceptedAt','rejectedAt','acceptanceEmailSentAt','acceptanceEmailError','city','availability','hearAbout','skills','contactPreference','consent','rejectionEmailSentAt','rejectionEmailError','eventParticipationEnabled','eventParticipationChoice','eventId','eventInterest','eventAvailability','eventResponseDetails','adminNotes'];
 
 // Visitor ratings live in their own tab so application rows are never touched.
 const RATINGS_SHEET_NAME = 'Ratings';
 const RATING_HEADERS = ['id','clientId','rating','note','page','createdAt','updatedAt'];
+
+// Event Mode, website content and initiatives live in their own tabs.
+const SETTINGS_SHEET_NAME = 'Settings';
+const SETTINGS_HEADERS = ['key','value','updatedAt'];
+const EVENTS_SHEET_NAME = 'Events';
+const EVENT_HEADERS = ['id','title','description','location','date','status','imageUrl','createdAt','updatedAt'];
+
+const DEFAULT_EVENT_MODE = {
+  enabled: false,
+  title: 'Hospital Companion Initiative',
+  description: 'Spend time with patients, offer companionship and help create positive moments during approved hospital visits.',
+  intro: 'Beyond growing together, we believe in helping others have a better life. Join us in creating meaningful moments for people who need support.',
+  initiativeId: ''
+};
+
+const CONTENT_KEYS = [
+  'heroTitle','heroLead','philosophyTitle','philosophyLead',
+  'opportunitiesTitle','opportunitiesLead','impactTitle','impactLead',
+  'joinTitle','joinLead','contactEmail'
+];
 
 function getSpreadsheet_() {
   const props = PropertiesService.getScriptProperties();
@@ -69,6 +89,10 @@ function setup() {
   if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
   ensureHeaders_(sheet);
   getRatingsSheet_();
+  getSettingsSheet_();
+  getEventsSheet_();
+  if (!readSetting_('eventMode', null)) writeSetting_('eventMode', Object.assign({}, DEFAULT_EVENT_MODE, { updatedAt: new Date().toISOString() }));
+  if (!readSetting_('content', null)) writeSetting_('content', getContent_());
   PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId());
   return 'OK. Sheet URL: ' + ss.getUrl() + ' · Columns: ' + HEADERS.length;
 }
@@ -87,6 +111,91 @@ function getRatingsSheet_() {
   if (!sheet) sheet = ss.insertSheet(RATINGS_SHEET_NAME);
   ensureHeaders_(sheet, RATING_HEADERS);
   return sheet;
+}
+
+function getSettingsSheet_() {
+  const ss = getSpreadsheet_();
+  let sheet = ss.getSheetByName(SETTINGS_SHEET_NAME);
+  if (!sheet) sheet = ss.insertSheet(SETTINGS_SHEET_NAME);
+  ensureHeaders_(sheet, SETTINGS_HEADERS);
+  return sheet;
+}
+
+function getEventsSheet_() {
+  const ss = getSpreadsheet_();
+  let sheet = ss.getSheetByName(EVENTS_SHEET_NAME);
+  if (!sheet) sheet = ss.insertSheet(EVENTS_SHEET_NAME);
+  ensureHeaders_(sheet, EVENT_HEADERS);
+  return sheet;
+}
+
+function readSetting_(key, fallback) {
+  const sheet = getSettingsSheet_();
+  const last = sheet.getLastRow();
+  if (last >= 2) {
+    const rows = sheet.getRange(2, 1, last - 1, SETTINGS_HEADERS.length).getValues();
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (String(rows[i][0]) === key) {
+        const raw = rows[i][1];
+        if (raw === '' || raw == null) return fallback;
+        if (typeof fallback === 'object') {
+          try { return JSON.parse(raw); } catch (_) { return fallback; }
+        }
+        return raw;
+      }
+    }
+  }
+  return fallback;
+}
+
+function writeSetting_(key, value) {
+  const sheet = getSettingsSheet_();
+  const serialized = typeof value === 'object' ? JSON.stringify(value) : String(value == null ? '' : value);
+  const now = new Date().toISOString();
+  const last = sheet.getLastRow();
+  if (last >= 2) {
+    const rows = sheet.getRange(2, 1, last - 1, SETTINGS_HEADERS.length).getValues();
+    for (let i = 0; i < rows.length; i++) {
+      if (String(rows[i][0]) === key) {
+        sheet.getRange(i + 2, 1, 1, SETTINGS_HEADERS.length).setValues([[key, serialized, now]]);
+        return;
+      }
+    }
+  }
+  sheet.appendRow([key, serialized, now]);
+}
+
+function getEventMode_() {
+  const stored = readSetting_('eventMode', null);
+  return Object.assign({}, DEFAULT_EVENT_MODE, stored && typeof stored === 'object' ? stored : {});
+}
+
+function getContent_() {
+  const stored = readSetting_('content', null);
+  const content = {};
+  CONTENT_KEYS.forEach(k => { content[k] = stored && typeof stored === 'object' && stored[k] ? String(stored[k]) : ''; });
+  return content;
+}
+
+function eventsToObjects_(values) {
+  const [hdr, ...rows] = values;
+  if (!hdr) return [];
+  return rows.map(r => {
+    const o = {};
+    hdr.forEach((h, i) => { o[h] = r[i] == null ? '' : r[i]; });
+    return o;
+  }).filter(o => o.id);
+}
+
+function publicEvent_(event) {
+  return {
+    id: event.id,
+    title: event.title,
+    description: event.description,
+    location: event.location,
+    date: event.date,
+    imageUrl: event.imageUrl
+  };
 }
 
 function props_() { return PropertiesService.getScriptProperties(); }
@@ -352,6 +461,23 @@ function sendRejectionEmail_(app) {
   GmailApp.sendEmail(app.email, subject, body, { htmlBody: emailShell_('Thank you for applying — an update from HEAVEN.', content), name: 'HEAVEN' });
 }
 
+function eventFields_(body) {
+  const mode = getEventMode_();
+  const choice = clean_(body.eventParticipationChoice).toLowerCase();
+  const enabled = mode.enabled && (choice === 'yes' || choice === 'no');
+  if (!enabled) {
+    return { eventParticipationEnabled: 'no', eventParticipationChoice: '', eventId: '', eventInterest: '', eventAvailability: '', eventResponseDetails: '' };
+  }
+  return {
+    eventParticipationEnabled: 'yes',
+    eventParticipationChoice: choice,
+    eventId: clean_(mode.initiativeId || body.eventId).slice(0, 80),
+    eventInterest: choice === 'yes' ? clean_(body.eventInterest).slice(0, 160) : '',
+    eventAvailability: choice === 'yes' ? clean_(body.eventAvailability).slice(0, 80) : '',
+    eventResponseDetails: choice === 'yes' ? clean_(body.eventResponseDetails).slice(0, 1000) : ''
+  };
+}
+
 function handleSubmit_(body) {
   const v = validate_(body);
   if (!v.ok) return json_({ ok: false, error: 'Validation failed', errors: v.errors });
@@ -359,6 +485,8 @@ function handleSubmit_(body) {
   const app = {
     id: Utilities.getUuid(),
     ...v.data,
+    ...eventFields_(body),
+    adminNotes: '',
     status: 'pending',
     submittedAt: now,
     updatedAt: now,
@@ -536,6 +664,166 @@ function handleResendEmail_(body) {
   }
 }
 
+/** Public: event mode, published initiatives and editable public copy. */
+function handlePublicConfig_() {
+  const mode = getEventMode_();
+  const events = eventsToObjects_(getEventsSheet_().getDataRange().getValues())
+    .filter(e => String(e.status || '').toLowerCase() === 'published')
+    .map(publicEvent_);
+  return json_({
+    ok: true,
+    eventMode: {
+      enabled: !!mode.enabled,
+      title: clean_(mode.title),
+      description: clean_(mode.description),
+      intro: clean_(mode.intro),
+      initiativeId: clean_(mode.initiativeId),
+      updatedAt: mode.updatedAt || ''
+    },
+    events,
+    content: getContent_(),
+    contact: { whatsappNumber: cfg_().whatsappNumber }
+  });
+}
+
+/** Admin: master Event Mode switch plus its public copy. */
+function handleSaveEventMode_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const current = getEventMode_();
+  const rawEnabled = body.enabled;
+  const enabled = rawEnabled === true || String(rawEnabled) === 'true' || String(rawEnabled) === 'yes'
+    ? true
+    : (rawEnabled === false || String(rawEnabled) === 'false' || String(rawEnabled) === 'no' ? false : !!current.enabled);
+  const next = {
+    enabled,
+    title: body.title != null ? clean_(body.title).slice(0, 140) : current.title,
+    description: body.description != null ? clean_(body.description).slice(0, 1200) : current.description,
+    intro: body.intro != null ? clean_(body.intro).slice(0, 800) : current.intro,
+    initiativeId: body.initiativeId != null ? clean_(body.initiativeId).slice(0, 80) : current.initiativeId,
+    updatedAt: new Date().toISOString()
+  };
+  writeSetting_('eventMode', next);
+  return json_({ ok: true, eventMode: next });
+}
+
+/** Admin: all initiatives, published and drafts. */
+function handleEvents_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const events = eventsToObjects_(getEventsSheet_().getDataRange().getValues())
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  return json_({ ok: true, events });
+}
+
+function findEventRowIndex_(sheet, id) {
+  const last = sheet.getLastRow();
+  if (last < 2) return -1;
+  const ids = sheet.getRange(2, 1, last - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]) === String(id)) return i + 2;
+  }
+  return -1;
+}
+
+/** Admin: create or update one initiative. */
+function handleSaveEvent_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const input = body.event && typeof body.event === 'object' ? body.event : body;
+  const title = clean_(input.title).slice(0, 140);
+  if (!title) return json_({ ok: false, error: 'Event title is required.' });
+  const status = ['published', 'draft', 'archived'].includes(clean_(input.status)) ? clean_(input.status) : 'draft';
+  const sheet = getEventsSheet_();
+  const now = new Date().toISOString();
+  const id = clean_(input.id);
+  const row = id ? findEventRowIndex_(sheet, id) : -1;
+  if (row !== -1) {
+    const existing = sheet.getRange(row, 1, 1, EVENT_HEADERS.length).getValues()[0];
+    const created = existing[7] || now;
+    const event = {
+      id,
+      title,
+      description: clean_(input.description).slice(0, 1600),
+      location: clean_(input.location).slice(0, 160),
+      date: clean_(input.date).slice(0, 80),
+      status,
+      imageUrl: clean_(input.imageUrl).slice(0, 500),
+      createdAt: created,
+      updatedAt: now
+    };
+    sheet.getRange(row, 1, 1, EVENT_HEADERS.length).setValues([EVENT_HEADERS.map(h => event[h] == null ? '' : event[h])]);
+    return json_({ ok: true, event });
+  }
+  const event = {
+    id: id || Utilities.getUuid(),
+    title,
+    description: clean_(input.description).slice(0, 1600),
+    location: clean_(input.location).slice(0, 160),
+    date: clean_(input.date).slice(0, 80),
+    status,
+    imageUrl: clean_(input.imageUrl).slice(0, 500),
+    createdAt: now,
+    updatedAt: now
+  };
+  sheet.appendRow(EVENT_HEADERS.map(h => event[h] == null ? '' : event[h]));
+  return json_({ ok: true, event });
+}
+
+/** Admin: remove one initiative row. Registrations are never touched. */
+function handleDeleteEvent_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const id = clean_(body.id);
+  if (!id) return json_({ ok: false, error: 'Event id is required.' });
+  const sheet = getEventsSheet_();
+  const row = findEventRowIndex_(sheet, id);
+  if (row === -1) return json_({ ok: false, error: 'Event not found.' });
+  sheet.deleteRow(row);
+  return json_({ ok: true, deleted: id });
+}
+
+/** Admin: edit safe public copy only. Unknown keys are ignored. */
+function handleSaveContent_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const input = body.content && typeof body.content === 'object' ? body.content : body;
+  const next = getContent_();
+  CONTENT_KEYS.forEach(key => {
+    if (Object.prototype.hasOwnProperty.call(input, key)) next[key] = clean_(input[key]).slice(0, key === 'heroLead' || key === 'philosophyLead' || key === 'opportunitiesLead' || key === 'impactLead' || key === 'joinLead' ? 600 : 160);
+  });
+  writeSetting_('content', next);
+  return json_({ ok: true, content: next });
+}
+
+/** Admin: private notes on one application. */
+function handleSaveNotes_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const id = clean_(body.id);
+  const notes = clean_(body.notes).slice(0, 2000);
+  const sheet = getSheet_();
+  const row = findRowIndexById_(sheet, id);
+  if (row === -1) return json_({ ok: false, error: 'Not found' });
+  const values = sheet.getRange(row, 1, 1, HEADERS.length).getValues()[0];
+  const app = {};
+  HEADERS.forEach((h, i) => app[h] = values[i]);
+  app.adminNotes = notes;
+  app.updatedAt = new Date().toISOString();
+  sheet.getRange(row, 1, 1, HEADERS.length).setValues([objectToRow_(app)]);
+  return json_({ ok: true, application: { ...app, age: Number(app.age) } });
+}
+
+/** Admin: rotate the shared admin password stored in Script Properties. */
+function handleChangePassword_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const next = clean_(body.newPassword);
+  if (next.length < 8) return json_({ ok: false, error: 'New password must be at least 8 characters.' });
+  props_().setProperty('ADMIN_PASSWORD', next);
+  return json_({ ok: true });
+}
+
 function doPost(e) {
   try {
     const body = parseBody_(e);
@@ -546,6 +834,14 @@ function doPost(e) {
     if (action === 'setStatus') return handleSetStatus_(body);
     if (action === 'resendEmail') return handleResendEmail_(body);
     if (action === 'list') return handleList_(body);
+    if (action === 'publicConfig') return handlePublicConfig_();
+    if (action === 'saveEventMode') return handleSaveEventMode_(body);
+    if (action === 'events') return handleEvents_(body);
+    if (action === 'saveEvent') return handleSaveEvent_(body);
+    if (action === 'deleteEvent') return handleDeleteEvent_(body);
+    if (action === 'saveContent') return handleSaveContent_(body);
+    if (action === 'saveNotes') return handleSaveNotes_(body);
+    if (action === 'changePassword') return handleChangePassword_(body);
     return json_({ ok: false, error: 'Unknown action' });
   } catch (err) {
     return json_({ ok: false, error: err.message || String(err) });
@@ -558,6 +854,8 @@ function doGet(e) {
     const action = clean_(p.action);
     if (action === 'list') return handleList_(p);
     if (action === 'ratings') return handleRatings_(p);
+    if (action === 'publicConfig') return handlePublicConfig_();
+    if (action === 'events') return handleEvents_(p);
     if (action === 'config') {
       const auth = requireAdmin_(p);
       if (!auth.ok) return json_({ ok: false, error: auth.error });

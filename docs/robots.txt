@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+
+Sitemap: https://eyad123-321.github.io/heaven-volunteer-site/sitemap.xml

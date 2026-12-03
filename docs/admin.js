@@ -1,152 +1,190 @@
 (() => {
   'use strict';
 
+  /* ============================================================
+     HELPERS
+     ============================================================ */
   const $ = (id) => document.getElementById(id);
-  const el = {
-    loginPanel: $('login-panel'), dashboard: $('dashboard'), loginForm: $('login-form'),
-    loginError: $('login-error'), password: $('admin-password'), togglePassword: $('toggle-password'),
-    logout: $('logout-btn'), refresh: $('refresh-btn'), sidebarRefresh: $('sidebar-refresh'),
-    exportBtn: $('export-btn'), sidebarExport: $('sidebar-export'), filter: $('filter-status'),
-    sort: $('sort-order'), search: $('search-input'), autoRefresh: $('auto-refresh'),
-    stats: $('stats'), appsList: $('apps-list'), appsEmpty: $('apps-empty'), toast: $('toast'),
-    configInfo: $('last-updated'), connection: $('connection-status'), connectionRing: $('connection-ring'),
-    bulkBar: $('bulk-bar'), selectedCount: $('selected-count'), clearSelection: $('clear-selection'),
-    scrollRail: $('apps-scroll-rail'), scrollThumb: $('apps-scroll-thumb'),
-    drawer: $('detail-drawer'), drawerBackdrop: $('drawer-backdrop'), drawerClose: $('drawer-close'),
-    drawerTitle: $('drawer-title'), drawerBody: $('drawer-body'),
-    ratingsPanel: $('ratings-panel'), ratingsSub: $('ratings-sub'), ratingsScore: $('ratings-score'),
-    ratingsAverage: $('ratings-average'), ratingsStars: $('ratings-stars'), ratingsCount: $('ratings-count'),
-    ratingsBars: $('ratings-bars'), ratingsList: $('ratings-list'), ratingsEmpty: $('ratings-empty'),
-    sideRatings: $('side-ratings')
+  const API = window.HEAVEN_API_URL || '';
+  const STORAGE_KEY = 'heaven-admin-password';
+  const state = {
+    apps: [],
+    config: {},
+    events: [],
+    eventMode: { enabled: false, title: '', description: '', intro: '', initiativeId: '', updatedAt: '' },
+    content: {},
+    ratings: [],
+    ratingSummary: { count: 0, average: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } },
+    ratingsLoaded: false,
+    view: 'overview',
+    search: '',
+    status: 'all',
+    sort: 'newest',
+    page: 1,
+    perPage: 25,
+    communitySearch: '',
+    communityRole: 'all',
+    communityStatus: 'all',
+    drawerId: null,
+    eventModeDirty: false,
+    contentDirty: false,
+    autoTimer: null,
+    lastSync: null
   };
 
-  const STORAGE_KEY = 'heaven-admin-password';
-  const API = window.HEAVEN_API_URL || '';
-  let apps = [];
-  let config = {};
-  let selected = new Set();
-  let activeView = 'all';
-  let autoTimer = null;
-  let drawerId = null;
-  let ratings = [];
-  let ratingsLoaded = false;
-  let ratingsLoading = false;
+  const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
 
-  function getPass() { return sessionStorage.getItem(STORAGE_KEY) || ''; }
-  function setPass(p) { sessionStorage.setItem(STORAGE_KEY, p); }
-  function clearPass() { sessionStorage.removeItem(STORAGE_KEY); }
+  const getPass = () => sessionStorage.getItem(STORAGE_KEY) || '';
+  const setPass = (value) => sessionStorage.setItem(STORAGE_KEY, value);
+  const clearPass = () => sessionStorage.removeItem(STORAGE_KEY);
 
-  function showToast(msg) {
-    if (!el.toast) return;
-    el.toast.textContent = msg;
-    el.toast.classList.add('show');
-    clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.toast.classList.remove('show'), 3000);
-  }
-
-  function setConnection(online, label) {
-    if (!el.connection) return;
-    el.connection.className = `connection ${online ? 'online' : 'offline'}`;
-    const text = el.connection.querySelector('span');
-    if (text) text.textContent = label || (online ? 'Connected' : 'Disconnected');
-  }
-
-  async function api(action, payload = {}, opts = {}) {
-    if (API) {
-      const method = (opts.method || 'POST').toUpperCase();
-      let res;
-      if (method === 'GET') {
-        const url = new URL(API);
-        url.searchParams.set('action', action);
-        url.searchParams.set('password', getPass());
-        Object.entries(payload).forEach(([k, v]) => { if (v !== undefined && v !== null) url.searchParams.set(k, v); });
-        res = await fetch(url.toString(), { method: 'GET' });
-      } else {
-        res = await fetch(API, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action, password: getPass(), ...payload })
-        });
-      }
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.ok === false) {
-        const err = new Error(data.error || 'Request failed');
-        err.status = res.status;
-        err.data = data;
-        throw err;
-      }
-      return data;
-    }
-
-    // Local Node fallback
-    const map = {
-      list: ['/api/admin/applications', 'GET'],
-      config: ['/api/admin/config', 'GET'],
-      setStatus: [`/api/admin/applications/${encodeURIComponent(payload.id)}/status`, 'POST'],
-      resendEmail: [`/api/admin/applications/${encodeURIComponent(payload.id)}/resend-email`, 'POST']
-    };
-    const [path, method] = map[action] || [action, opts.method || 'GET'];
-    const res = await fetch(path, {
-      method,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-admin-password': getPass(),
-        ...(opts.headers || {})
-      },
-      body: method === 'GET' ? undefined : JSON.stringify(payload)
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const err = new Error(data.error || 'Request failed');
-      err.status = res.status;
-      err.data = data;
-      throw err;
-    }
-    return data;
-  }
-
-  function fmtDate(iso) {
-    if (!iso) return '-';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return String(iso);
-    return d.toLocaleString();
-  }
-
-  function escapeHtml(value = '') {
-    return String(value ?? '').replace(/[&<>"']/g, c => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[c]));
-  }
-
-  function normalizePhone(value) {
+  const fmtDate = (value) => {
+    if (!value) return '—';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return String(value);
+    return d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
+  const fmtDay = (value) => {
+    if (!value) return '';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return String(value);
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  };
+  const initials = (name) => {
+    const parts = String(name || 'HEAVEN').trim().split(/\s+/).filter(Boolean);
+    return esc((parts[0]?.[0] || 'H') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  };
+  const normalizePhone = (value) => {
     let digits = String(value || '').replace(/\D/g, '');
     if (digits.startsWith('00')) digits = digits.slice(2);
     if (digits.startsWith('0')) digits = '20' + digits.slice(1);
     else if (digits.length === 9) digits = '20' + digits;
     return digits;
+  };
+  const safeUrl = (value) => (/^https?:\/\//i.test(String(value || '').trim()) ? String(value).trim() : '');
+
+  const toast = $('toast');
+  function showToast(message) {
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.add('show');
+    toast.setAttribute('aria-hidden', 'false');
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => {
+      toast.classList.remove('show');
+      toast.setAttribute('aria-hidden', 'true');
+    }, 3400);
   }
 
+  function setConnection(online, label) {
+    const text = label || (online ? 'Connected' : 'Disconnected');
+    ['connection-status', 'settings-connection', 'login-connection'].forEach((id) => {
+      const node = $(id);
+      if (!node) return;
+      node.classList.toggle('online', !!online);
+      node.classList.toggle('offline', !online);
+      const span = node.querySelector('span');
+      if (span) span.textContent = text;
+    });
+  }
+
+  /* ============================================================
+     API — Apps Script in production, Express locally
+     ============================================================ */
+  const LOCAL_ROUTES = {
+    list: ['/api/admin/applications', 'GET'],
+    ratings: ['/api/admin/ratings', 'GET'],
+    config: ['/api/admin/config', 'GET'],
+    events: ['/api/admin/events', 'GET'],
+    saveEvent: ['/api/admin/events', 'POST'],
+    saveEventMode: ['/api/admin/event-mode', 'POST'],
+    saveContent: ['/api/admin/content', 'POST'],
+    changePassword: ['/api/admin/password', 'POST'],
+    publicConfig: ['/api/public-config', 'GET'],
+    setStatus: (p) => [`/api/admin/applications/${encodeURIComponent(p.id)}/status`, 'POST'],
+    saveNotes: (p) => [`/api/admin/applications/${encodeURIComponent(p.id)}/notes`, 'POST'],
+    resendEmail: (p) => [`/api/admin/applications/${encodeURIComponent(p.id)}/resend-email`, 'POST'],
+    deleteEvent: (p) => [`/api/admin/events/${encodeURIComponent(p.id)}`, 'DELETE']
+  };
+
+  async function api(action, payload = {}, options = {}) {
+    if (API) {
+      const res = await fetch(API, {
+        method: options.method || 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, password: getPass(), ...payload })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        const err = new Error(data.error || 'Request failed');
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    const route = LOCAL_ROUTES[action];
+    if (!route) throw new Error(`No local route for action "${action}".`);
+    const [path, method] = Array.isArray(route) ? route : route(payload);
+    const headers = { 'Content-Type': 'application/json' };
+    if (getPass()) headers['x-admin-password'] = getPass();
+    const res = await fetch(path, {
+      method,
+      headers,
+      body: method === 'GET' ? undefined : JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || (res.status === 401 ? 'Wrong password.' : 'Request failed'));
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  /* ============================================================
+     APPLICATION HELPERS
+     ============================================================ */
   function parseExtra(app) {
     const raw = String(app.more || '');
     const result = {
-      city: app.city || '', availability: app.availability || '', hearAbout: app.hearAbout || '',
-      skills: app.skills || '', contactPreference: app.contactPreference || '',
-      consent: app.consent || '', message: app.message || '',
-      past: '', talents: '', idea: '', business: ''
+      message: app.message || '',
+      city: app.city || '',
+      availability: app.availability || '',
+      hearAbout: app.hearAbout || '',
+      skills: app.skills || '',
+      contactPreference: app.contactPreference || '',
+      consent: app.consent || '',
+      past: app.past || '',
+      talents: app.talents || '',
+      idea: app.idea || '',
+      business: app.businessIdea || app.business || '',
+      eventChoice: app.eventParticipationChoice || '',
+      eventInterest: app.eventInterest || '',
+      eventAvailability: app.eventAvailability || '',
+      eventDetails: app.eventResponseDetails || ''
     };
     const map = {
-      'about me': 'message', 'message': 'message', 'more about them': 'message',
-      'city / area': 'city', 'city': 'city', 'availability': 'availability',
-      'heard about us': 'hearAbout', 'skills': 'skills', 'skills / roles': 'skills',
-      'past': 'past', 'what did you do in the past': 'past',
-      'talents': 'talents',
-      'my idea': 'idea', 'idea': 'idea',
-      'business / project to grow': 'business', 'business idea': 'business', 'business founding': 'business',
-      'preferred contact': 'contactPreference', 'contact preference': 'contactPreference',
-      'consent': 'consent'
+      'about me': 'message', message: 'message', 'more about them': 'message',
+      'city / area': 'city', city: 'city',
+      availability: 'availability',
+      'heard about us': 'hearAbout',
+      skills: 'skills', 'skills / roles': 'skills',
+      past: 'past', 'what did you do in the past': 'past',
+      talents: 'talents',
+      'my idea': 'idea', idea: 'idea',
+      'business / project to grow': 'business', 'business idea': 'business',
+      'preferred contact': 'contactPreference',
+      consent: 'consent',
+      'initiative interest': 'eventChoice',
+      'initiative contribution': 'eventInterest',
+      'initiative availability': 'eventAvailability',
+      'initiative note': 'eventDetails'
     };
     const loose = [];
-    raw.split(/\r?\n/).forEach(line => {
+    raw.split(/\r?\n/).forEach((line) => {
       const trimmed = line.trim();
       if (!trimmed) return;
       const idx = trimmed.indexOf(':');
@@ -163,40 +201,68 @@
     });
     if (!result.message) result.message = loose.join('\n') || raw;
     if (Array.isArray(result.skills)) result.skills = result.skills.join(', ');
+    if (result.eventChoice) {
+      result.eventChoice = /^yes/i.test(result.eventChoice) ? 'yes' : (/^no/i.test(result.eventChoice) ? 'no' : result.eventChoice);
+    }
     return result;
+  }
+
+  function needsFollowUp(app) {
+    if (app.acceptanceEmailError || app.rejectionEmailError) return true;
+    if (app.status === 'accepted' && !app.acceptanceEmailSentAt) return true;
+    if (app.status === 'rejected' && !app.rejectionEmailSentAt) return true;
+    if (app.status === 'pending' && app.submittedAt && Date.now() - new Date(app.submittedAt).getTime() > 2 * 86400000) return true;
+    return false;
+  }
+
+  function counts() {
+    const list = state.apps;
+    return {
+      all: list.length,
+      pending: list.filter((a) => a.status === 'pending').length,
+      accepted: list.filter((a) => a.status === 'accepted').length,
+      rejected: list.filter((a) => a.status === 'rejected').length,
+      followup: list.filter(needsFollowUp).length,
+      initiative: list.filter((a) => (a.eventParticipationChoice || parseExtra(a).eventChoice) === 'yes').length,
+      cities: new Set(list.map((a) => (a.city || parseExtra(a).city || '').trim().toLowerCase()).filter(Boolean)).size
+    };
   }
 
   function formatDetails(app) {
     const x = parseExtra(app);
     return [
       'HEAVEN Volunteer Application',
-      `Name: ${app.name || '-'}`,
-      `Number: ${app.number || '-'}`,
-      `Age: ${app.age || '-'}`,
-      `Email: ${app.email || '-'}`,
-      `City / area: ${x.city || '-'}`,
-      `Availability: ${x.availability || '-'}`,
-      `Preferred contact: ${x.contactPreference || '-'}`,
-      `Skills / roles: ${x.skills || '-'}`,
-      `Heard about us: ${x.hearAbout || '-'}`,
+      `Name: ${app.name || '—'}`,
+      `Phone: ${app.number || '—'}`,
+      `Age: ${app.age || '—'}`,
+      `Email: ${app.email || '—'}`,
+      `City / area: ${x.city || '—'}`,
+      `Availability: ${x.availability || '—'}`,
+      `Preferred contact: ${x.contactPreference || '—'}`,
+      `Roles: ${x.skills || '—'}`,
+      `Heard about us: ${x.hearAbout || '—'}`,
       `Experience: ${app.experience === 'yes' ? 'Yes' : 'No'}`,
-      `Experience details: ${app.experience === 'yes' ? (app.experienceDetails || '-') : '-'}`,
-      `Past: ${x.past || '-'}`,
-      `Talents: ${x.talents || '-'}`,
-      `My idea: ${x.idea || '-'}`,
-      `Business / project to grow: ${x.business || '-'}`,
-      `About them: ${x.message || '-'}`,
+      `Experience details: ${app.experience === 'yes' ? (app.experienceDetails || '—') : '—'}`,
+      `Past: ${x.past || '—'}`,
+      `Talents: ${x.talents || '—'}`,
+      `Idea: ${x.idea || '—'}`,
+      `Business / project: ${x.business || '—'}`,
+      `About them: ${x.message || '—'}`,
+      `Initiative interest: ${x.eventChoice === 'yes' ? 'Yes' : (x.eventChoice === 'no' ? 'No' : '—')}`,
+      `Initiative contribution: ${x.eventInterest || '—'}`,
+      `Initiative availability: ${x.eventAvailability || '—'}`,
+      `Initiative note: ${x.eventDetails || '—'}`,
+      `Admin notes: ${app.adminNotes || '—'}`,
       `Submitted: ${fmtDate(app.submittedAt)}`,
       `Status: ${app.status || 'pending'}`,
-      `ID: ${app.id || '-'}`
+      `ID: ${app.id || '—'}`
     ].join('\n');
   }
 
   function adminWaLink(app) {
     if (app.whatsappLink) return app.whatsappLink;
-    const number = (config.whatsappNumber || '201223572301').replace(/\D/g, '');
-    const text = encodeURIComponent(formatDetails(app) + '\n\nPlease review this volunteer in the HEAVEN admin dashboard.');
-    return `https://wa.me/${number}?text=${text}`;
+    const number = String(state.config.whatsappNumber || '201223572301').replace(/\D/g, '');
+    return `https://wa.me/${number}?text=${encodeURIComponent(formatDetails(app) + '\n\nPlease review this volunteer in the HEAVEN admin dashboard.')}`;
   }
 
   function volunteerRequestLink(app) {
@@ -214,54 +280,664 @@
     return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
   }
 
-  function needsFollowUp(app) {
-    if (app.acceptanceEmailError || app.rejectionEmailError) return true;
-    if (app.status === 'accepted' && !app.acceptanceEmailSentAt) return true;
-    if (app.status === 'rejected' && !app.rejectionEmailSentAt) return true;
-    if (app.status === 'pending' && app.submittedAt && Date.now() - new Date(app.submittedAt).getTime() > 2 * 86400000) return true;
-    return false;
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+    } catch (_) {}
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand('copy'); } catch (_) {}
+    area.remove();
   }
 
-  function counts() {
-    const c = {
-      all: apps.length,
-      pending: apps.filter(a => a.status === 'pending').length,
-      accepted: apps.filter(a => a.status === 'accepted').length,
-      rejected: apps.filter(a => a.status === 'rejected').length,
-      followup: apps.filter(needsFollowUp).length
-    };
-    return c;
+  /* ============================================================
+     NAVIGATION
+     ============================================================ */
+  const VIEW_META = {
+    overview: ['Workspace', 'Overview'],
+    registrations: ['People', 'Registrations'],
+    'event-mode': ['Backend', 'Event Mode'],
+    events: ['Public story', 'Events & Initiatives'],
+    community: ['People', 'Community Management'],
+    content: ['Public voice', 'Website Content'],
+    ratings: ['Anonymous', 'Visitor Ratings'],
+    settings: ['System', 'Settings'],
+    account: ['Private', 'Admin Account']
+  };
+
+  function setView(view, options = {}) {
+    if (!VIEW_META[view]) view = 'overview';
+    state.view = view;
+    document.querySelectorAll('[data-view-panel]').forEach((panel) => {
+      const on = panel.dataset.viewPanel === view;
+      panel.hidden = !on;
+      panel.classList.toggle('is-active', on);
+    });
+    document.querySelectorAll('.side-item[data-view]').forEach((button) => {
+      const on = button.dataset.view === view;
+      button.classList.toggle('is-active', on);
+      if (on) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+    const meta = VIEW_META[view];
+    const kicker = $('topbar-kicker');
+    const title = $('topbar-title');
+    if (kicker) kicker.textContent = meta[0];
+    if (title) title.textContent = meta[1];
+    document.title = `HEAVEN Admin — ${meta[1]}`;
+    closeNav();
+    if (view === 'registrations') renderRegistrations();
+    if (view === 'community') renderCommunity();
+    if (view === 'event-mode') renderEventMode();
+    if (view === 'events') renderEvents();
+    if (view === 'content') renderContent();
+    if (view === 'ratings') renderRatings();
+    if (view === 'settings') renderSettings();
+    if (view === 'account') renderAccount();
+    if (options.scroll !== false) {
+      const main = $('admin-content');
+      if (main) main.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  document.querySelectorAll('.side-item[data-view]').forEach((button) => {
+    button.addEventListener('click', () => setView(button.dataset.view));
+  });
+  document.addEventListener('click', (event) => {
+    const go = event.target.closest('[data-goto]');
+    if (!go) return;
+    setView(go.dataset.goto);
+  });
+
+  /* mobile sidebar */
+  const shell = $('dashboard');
+  const navOpen = $('sidebar-open');
+  const navClose = $('sidebar-close');
+  const navScrim = $('sidebar-scrim');
+  function openNav() {
+    if (!shell) return;
+    shell.classList.add('nav-open');
+    if (navOpen) navOpen.setAttribute('aria-expanded', 'true');
+  }
+  function closeNav() {
+    if (!shell) return;
+    shell.classList.remove('nav-open');
+    if (navOpen) navOpen.setAttribute('aria-expanded', 'false');
+  }
+  navOpen?.addEventListener('click', openNav);
+  navClose?.addEventListener('click', closeNav);
+  navScrim?.addEventListener('click', closeNav);
+  window.addEventListener('resize', () => { if (window.innerWidth > 1040) closeNav(); });
+
+  /* ============================================================
+     RENDER — OVERVIEW
+     ============================================================ */
+  function renderOverview() {
+    const c = counts();
+    const stats = $('overview-stats');
+    if (stats) {
+      stats.innerHTML = [
+        ['Total registrations', c.all, 'Everyone who reached out', ''],
+        ['Pending review', c.pending, 'Waiting for a human reply', 'is-pending'],
+        ['Accepted', c.accepted, 'Part of the volunteer family', 'is-accepted'],
+        ['Initiative interest', c.initiative, 'Said yes to the current initiative', ''],
+        ['Average rating', state.ratingSummary.count ? Number(state.ratingSummary.average).toFixed(1) : '—', `${state.ratingSummary.count} visitor rating${state.ratingSummary.count === 1 ? '' : 's'}`, '']
+      ].map(([label, value, note, cls]) => `
+        <article class="kpi ${cls}">
+          <span class="kpi-label">${esc(label)}</span>
+          <strong>${esc(value)}</strong>
+          <small>${esc(note)}</small>
+        </article>`).join('');
+    }
+    if ($('side-registrations')) $('side-registrations').textContent = String(c.all);
+    if ($('side-ratings')) $('side-ratings').textContent = String(state.ratingSummary.count);
+    if ($('overview-stamp')) {
+      $('overview-stamp').textContent = state.lastSync ? `Synced ${fmtDate(state.lastSync)}` : 'Not synced yet';
+    }
+    if ($('sidebar-sync')) {
+      $('sidebar-sync').textContent = state.lastSync ? `Last sync ${fmtDate(state.lastSync)}` : 'Waiting for first sync…';
+    }
+
+    renderTrend();
+    renderOverviewMode();
+    renderOverviewRecent();
+    renderOverviewEvents();
+    renderOverviewRatings();
+  }
+
+  function renderTrend() {
+    const chart = $('trend-chart');
+    if (!chart) return;
+    const days = [];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    for (let i = 13; i >= 0; i -= 1) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      days.push({ date: d, count: 0 });
+    }
+    state.apps.forEach((app) => {
+      if (!app.submittedAt) return;
+      const d = new Date(app.submittedAt);
+      if (Number.isNaN(d.getTime())) return;
+      d.setHours(0, 0, 0, 0);
+      const bucket = days.find((entry) => entry.date.getTime() === d.getTime());
+      if (bucket) bucket.count += 1;
+    });
+    const max = Math.max(1, ...days.map((d) => d.count));
+    chart.classList.toggle('is-empty', days.every((d) => d.count === 0));
+    if (days.every((d) => d.count === 0)) {
+      chart.textContent = 'No registrations in the last 14 days.';
+      return;
+    }
+    chart.innerHTML = days.map((d) => `
+      <div class="trend-bar" title="${esc(d.date.toDateString())}: ${d.count} registration${d.count === 1 ? '' : 's'}">
+        <b>${d.count || ''}</b>
+        <i style="height:${Math.max(3, Math.round((d.count / max) * 110))}px"></i>
+        <span>${esc(d.date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}</span>
+      </div>`).join('');
+  }
+
+  function renderOverviewMode() {
+    const node = $('overview-event-mode');
+    const copy = $('overview-event-copy');
+    if (!node) return;
+    const on = !!state.eventMode.enabled;
+    node.innerHTML = `<span class="mode-badge ${on ? 'is-on' : 'is-off'}">${on ? 'Event participation is on' : 'Event participation is off'}</span>`;
+    if (copy) {
+      copy.textContent = on
+        ? (state.eventMode.title || 'The initiative section is visible at the end of the application.')
+        : 'Visitors are not asked about the initiative. Existing responses remain stored.';
+    }
+    const dot = $('side-event-mode');
+    if (dot) dot.classList.toggle('is-on', on);
+  }
+
+  function renderOverviewRecent() {
+    const list = $('overview-recent');
+    if (!list) return;
+    const recent = [...state.apps]
+      .sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0))
+      .slice(0, 5);
+    if (!recent.length) {
+      list.innerHTML = '<p class="mini-empty">No registrations yet. New applications will appear here.</p>';
+      return;
+    }
+    list.innerHTML = recent.map((app) => {
+      const x = parseExtra(app);
+      return `<button type="button" class="mini-row" data-open-app="${esc(app.id)}">
+        <span class="mini-avatar" aria-hidden="true">${initials(app.name)}</span>
+        <div><strong>${esc(app.name || 'Unnamed volunteer')}</strong><small>${esc(x.city || app.email || 'No city provided')} · ${esc(x.skills || 'No role chosen')}</small></div>
+        <time datetime="${esc(app.submittedAt || '')}">${esc(fmtDay(app.submittedAt))}</time>
+      </button>`;
+    }).join('');
+  }
+
+  function renderOverviewEvents() {
+    const list = $('overview-events');
+    if (!list) return;
+    const events = [...state.events]
+      .filter((event) => event.status !== 'archived')
+      .sort((a, b) => {
+        if ((a.status === 'published') !== (b.status === 'published')) return a.status === 'published' ? -1 : 1;
+        return String(a.date || '').localeCompare(String(b.date || ''));
+      })
+      .slice(0, 4);
+    if (!events.length) {
+      list.innerHTML = '<p class="mini-empty">No events yet. Publish one to show it on the public site.</p>';
+      return;
+    }
+    list.innerHTML = events.map((event) => `
+      <div class="mini-row">
+        <span class="mini-avatar" aria-hidden="true">◇</span>
+        <div><strong>${esc(event.title)}</strong><small>${esc(event.date || 'No date')}${event.location ? ` · ${esc(event.location)}` : ''}</small></div>
+        <span class="event-status ${esc(event.status)}">${esc(event.status)}</span>
+      </div>`).join('');
+  }
+
+  function renderOverviewRatings() {
+    const node = $('overview-ratings');
+    if (!node) return;
+    const count = state.ratingSummary.count || 0;
+    const average = count ? Number(state.ratingSummary.average).toFixed(1) : '—';
+    const filled = count ? Math.round(Number(state.ratingSummary.average)) : 0;
+    const stars = '★★★★★'.slice(0, filled) + '☆☆☆☆☆'.slice(0, 5 - filled);
+    node.innerHTML = `<strong>${esc(average)}</strong><div><span class="mini-stars" aria-hidden="true">${stars}</span><small>${count ? `${count} anonymous rating${count === 1 ? '' : 's'}` : 'No ratings loaded yet'}</small></div>`;
+  }
+
+  /* ============================================================
+     RENDER — REGISTRATIONS
+     ============================================================ */
+  function parseRoles(value) {
+    return String(value || '').split(',').map((s) => s.trim()).filter(Boolean);
   }
 
   function filteredApps() {
-    const toolbarStatus = el.filter?.value || 'all';
-    const view = toolbarStatus !== 'all' ? toolbarStatus : activeView;
-    const q = (el.search?.value || '').trim().toLowerCase();
-    let list = apps.filter(a => {
-      if (view === 'followup' && !needsFollowUp(a)) return false;
-      if (!['all', 'followup'].includes(view) && a.status !== view) return false;
+    const q = state.search.trim().toLowerCase();
+    const view = state.status;
+    let list = state.apps.filter((app) => {
+      const x = parseExtra(app);
+      if (view === 'pending' || view === 'accepted' || view === 'rejected') {
+        if ((app.status || 'pending') !== view) return false;
+      } else if (view === 'followup' && !needsFollowUp(app)) return false;
+      else if (view === 'initiative' && x.eventChoice !== 'yes') return false;
       if (!q) return true;
-      const x = parseExtra(a);
-      return [a.name, a.email, a.number, a.age, x.city, x.availability, x.skills, x.talents, x.idea, x.business, x.contactPreference, a.more]
-        .join(' ').toLowerCase().includes(q);
+      return [
+        app.name, app.email, app.number, app.age, app.experienceDetails,
+        x.city, x.availability, x.skills, x.talents, x.idea, x.business,
+        x.contactPreference, x.message, x.eventDetails, app.adminNotes
+      ].join(' ').toLowerCase().includes(q);
     });
-    const sort = el.sort?.value || 'newest';
     list = [...list].sort((a, b) => {
-      if (sort === 'oldest') return new Date(a.submittedAt) - new Date(b.submittedAt);
-      if (sort === 'name') return String(a.name || '').localeCompare(String(b.name || ''));
-      return new Date(b.submittedAt) - new Date(a.submittedAt);
+      if (state.sort === 'oldest') return new Date(a.submittedAt || 0) - new Date(b.submittedAt || 0);
+      if (state.sort === 'name') return String(a.name || '').localeCompare(String(b.name || ''));
+      if (state.sort === 'status') return String(a.status || 'pending').localeCompare(String(b.status || 'pending'));
+      return new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0);
     });
     return list;
   }
 
-  function ratingStars(value) {
-    const filled = Math.max(0, Math.min(5, Math.round(Number(value) || 0)));
-    return '★★★★★'.slice(0, filled) + '☆☆☆☆☆'.slice(0, 5 - filled);
+  function appCard(app) {
+    const x = parseExtra(app);
+    const status = app.status || 'pending';
+    const roles = parseRoles(x.skills);
+    return `<article class="reg-card" data-open-app="${esc(app.id)}" tabindex="0" role="button" aria-label="Open registration for ${esc(app.name || 'volunteer')}">
+      <div class="reg-person">
+        <span class="reg-avatar" aria-hidden="true">${initials(app.name)}</span>
+        <div><strong>${esc(app.name || 'Unnamed volunteer')}</strong><small>${esc(app.email || 'No email')}</small></div>
+      </div>
+      <div class="reg-cell">
+        <span>${esc(app.number || 'No phone')}</span>
+        <small>${esc(x.city || 'No city')} · ${esc(x.contactPreference || 'No preference')}</small>
+      </div>
+      <div class="reg-cell">
+        <div class="reg-chips">
+          ${roles.slice(0, 2).map((role) => `<span class="reg-chip">${esc(role)}</span>`).join('') || '<span class="reg-chip">No role</span>'}
+          ${roles.length > 2 ? `<span class="reg-chip">+${roles.length - 2}</span>` : ''}
+          ${x.availability ? `<span class="reg-chip is-strong">${esc(x.availability)}</span>` : ''}
+          ${x.eventChoice === 'yes' ? '<span class="reg-chip is-initiative">Initiative</span>' : ''}
+          ${needsFollowUp(app) ? '<span class="reg-chip is-strong">Follow-up</span>' : ''}
+        </div>
+      </div>
+      <div class="reg-status"><span class="status status-${esc(status)}">${esc(status)}</span></div>
+      <button type="button" class="reg-open" data-open-app="${esc(app.id)}" aria-label="View details for ${esc(app.name || 'volunteer')}">→</button>
+    </article>`;
   }
 
-  function starSpans(value) {
+  function renderRegistrations() {
+    const listNode = $('registrations-list');
+    const empty = $('registrations-empty');
+    const status = $('registrations-status');
+    if (!listNode) return;
+    const list = filteredApps();
+    const totalPages = Math.max(1, Math.ceil(list.length / state.perPage));
+    state.page = Math.min(Math.max(1, state.page), totalPages);
+    const start = (state.page - 1) * state.perPage;
+    const pageList = list.slice(start, start + state.perPage);
+
+    if (status) status.textContent = state.apps.length
+      ? `${list.length} of ${state.apps.length} registration${state.apps.length === 1 ? '' : 's'} in this view.`
+      : 'No registrations loaded yet.';
+    listNode.innerHTML = pageList.map(appCard).join('');
+    if (empty) empty.hidden = list.length !== 0;
+    if ($('registrations-count')) {
+      $('registrations-count').textContent = `${state.apps.length} application${state.apps.length === 1 ? '' : 's'}`;
+    }
+    if ($('pagination-label')) $('pagination-label').textContent = `Page ${state.page} of ${totalPages}`;
+    if ($('pagination-prev')) $('pagination-prev').disabled = state.page <= 1;
+    if ($('pagination-next')) $('pagination-next').disabled = state.page >= totalPages;
+  }
+
+  /* ============================================================
+     RENDER — EVENT MODE
+     ============================================================ */
+  function renderEventMode(force = false) {
+    const mode = state.eventMode;
+    if ($('event-mode-state')) {
+      $('event-mode-state').textContent = mode.enabled ? 'On' : 'Off';
+      $('event-mode-state').className = `mode-badge ${mode.enabled ? 'is-on' : 'is-off'}`;
+    }
+    const toggle = $('event-mode-toggle');
+    if (toggle && (force || !state.eventModeDirty)) toggle.checked = !!mode.enabled;
+    if ($('event-mode-toggle-label')) {
+      $('event-mode-toggle-label').textContent = (toggle ? toggle.checked : mode.enabled)
+        ? 'Event participation on'
+        : 'Event participation off';
+    }
+    if (force || !state.eventModeDirty) {
+      if ($('event-mode-title')) $('event-mode-title').value = mode.title || '';
+      if ($('event-mode-description')) $('event-mode-description').value = mode.description || '';
+      if ($('event-mode-intro')) $('event-mode-intro').value = mode.intro || '';
+    }
+    const select = $('event-mode-initiative');
+    if (select) {
+      const current = mode.initiativeId || '';
+      const options = ['<option value="">No linked event</option>'];
+      state.events.forEach((event) => {
+        options.push(`<option value="${esc(event.id)}"${event.id === current ? ' selected' : ''}>${esc(event.title)} (${esc(event.status)})</option>`);
+      });
+      if (current && !state.events.some((event) => event.id === current)) {
+        options.push(`<option value="${esc(current)}" selected>Linked event (not in the list)</option>`);
+      }
+      select.innerHTML = options.join('');
+    }
+    if ($('event-mode-updated')) {
+      $('event-mode-updated').textContent = mode.updatedAt ? `Updated ${fmtDate(mode.updatedAt)}` : 'Not saved yet';
+    }
+    renderInterested();
+  }
+
+  function renderInterested() {
+    const listNode = $('interested-list');
+    const empty = $('interested-empty');
+    if (!listNode) return;
+    const interested = state.apps.filter((app) => parseExtra(app).eventChoice === 'yes');
+    if ($('interested-count')) $('interested-count').textContent = `${interested.length}`;
+    listNode.innerHTML = interested
+      .sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0))
+      .map((app) => {
+        const x = parseExtra(app);
+        return `<div class="interested-row">
+          <div><strong>${esc(app.name || 'Unnamed volunteer')}</strong><small>${esc(app.email || 'No email')} · ${esc(app.number || 'No phone')}</small></div>
+          <div><small>${esc(x.eventInterest || 'No contribution chosen')} · ${esc(x.eventAvailability || 'Availability not given')}</small>${x.eventDetails ? `<p>${esc(x.eventDetails)}</p>` : ''}</div>
+          <button type="button" class="admin-btn admin-btn-quiet admin-btn-mini" data-open-app="${esc(app.id)}">Open</button>
+        </div>`;
+      }).join('');
+    if (empty) empty.hidden = interested.length !== 0;
+  }
+
+  /* ============================================================
+     RENDER — EVENTS
+     ============================================================ */
+  function renderEvents() {
+    const listNode = $('events-list');
+    const empty = $('events-empty');
+    if (!listNode) return;
+    const events = [...state.events].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    listNode.innerHTML = events.map((event) => `
+      <article class="event-admin-card">
+        <div class="event-admin-top">
+          <h3>${esc(event.title)}</h3>
+          <span class="event-status ${esc(event.status)}">${esc(event.status)}</span>
+        </div>
+        <p class="event-meta">${esc(event.date || 'No date')}${event.location ? ` · ${esc(event.location)}` : ''}</p>
+        ${event.description ? `<p>${esc(event.description)}</p>` : '<p>No description yet.</p>'}
+        <div class="event-admin-actions">
+          <button type="button" class="admin-btn admin-btn-quiet admin-btn-mini" data-edit-event="${esc(event.id)}">Edit</button>
+          <button type="button" class="admin-btn ${event.status === 'published' ? 'admin-btn-quiet' : 'admin-btn-ok'} admin-btn-mini" data-toggle-event="${esc(event.id)}">${event.status === 'published' ? 'Unpublish' : 'Publish'}</button>
+          <button type="button" class="admin-btn admin-btn-danger admin-btn-mini" data-delete-event="${esc(event.id)}">Delete</button>
+        </div>
+      </article>`).join('');
+    if (empty) empty.hidden = events.length !== 0;
+  }
+
+  function resetEventForm() {
+    if ($('event-form')) $('event-form').hidden = true;
+    if ($('event-id')) $('event-id').value = '';
+    if ($('event-title')) $('event-title').value = '';
+    if ($('event-description')) $('event-description').value = '';
+    if ($('event-location')) $('event-location').value = '';
+    if ($('event-date')) $('event-date').value = '';
+    if ($('event-image')) $('event-image').value = '';
+    if ($('event-status')) $('event-status').value = 'draft';
+    if ($('event-error')) $('event-error').textContent = '';
+    if ($('event-form-heading')) $('event-form-heading').textContent = 'New initiative';
+  }
+
+  function openEventForm(event) {
+    const form = $('event-form');
+    if (!form) return;
+    resetEventForm();
+    form.hidden = false;
+    if (event) {
+      if ($('event-form-heading')) $('event-form-heading').textContent = 'Edit initiative';
+      if ($('event-id')) $('event-id').value = event.id || '';
+      if ($('event-title')) $('event-title').value = event.title || '';
+      if ($('event-description')) $('event-description').value = event.description || '';
+      if ($('event-location')) $('event-location').value = event.location || '';
+      if ($('event-date')) $('event-date').value = event.date || '';
+      if ($('event-image')) $('event-image').value = event.imageUrl || '';
+      if ($('event-status')) $('event-status').value = event.status || 'draft';
+    }
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('event-title')?.focus({ preventScroll: true });
+  }
+
+  $('event-new')?.addEventListener('click', () => openEventForm(null));
+  $('event-new-empty')?.addEventListener('click', () => openEventForm(null));
+  $('event-cancel')?.addEventListener('click', resetEventForm);
+
+  $('event-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const title = $('event-title')?.value.trim() || '';
+    const errorNode = $('event-error');
+    if (errorNode) errorNode.textContent = '';
+    if (!title) {
+      if (errorNode) errorNode.textContent = 'Please give the initiative a title.';
+      $('event-title')?.focus();
+      return;
+    }
+    const payload = {
+      id: $('event-id')?.value || '',
+      title,
+      description: $('event-description')?.value.trim() || '',
+      location: $('event-location')?.value.trim() || '',
+      date: $('event-date')?.value.trim() || '',
+      status: $('event-status')?.value || 'draft',
+      imageUrl: $('event-image')?.value.trim() || ''
+    };
+    const button = $('event-save');
+    if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+    try {
+      const data = await api('saveEvent', { event: payload });
+      const saved = data.event || payload;
+      const idx = state.events.findIndex((item) => item.id === saved.id);
+      if (idx === -1) state.events.push(saved);
+      else state.events[idx] = saved;
+      resetEventForm();
+      renderEvents();
+      renderEventMode();
+      renderOverviewEvents();
+      showToast(payload.id ? 'Initiative updated.' : 'Initiative created.');
+    } catch (err) {
+      if (errorNode) errorNode.textContent = err.message || 'Could not save the initiative.';
+      showToast(err.message || 'Could not save the initiative.');
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'Save initiative'; }
+    }
+  });
+
+  document.addEventListener('click', async (event) => {
+    const edit = event.target.closest('[data-edit-event]');
+    if (edit) {
+      const found = state.events.find((item) => item.id === edit.dataset.editEvent);
+      if (found) openEventForm(found);
+      return;
+    }
+
+    const toggle = event.target.closest('[data-toggle-event]');
+    if (toggle) {
+      const found = state.events.find((item) => item.id === toggle.dataset.toggleEvent);
+      if (!found) return;
+      const status = found.status === 'published' ? 'draft' : 'published';
+      toggle.disabled = true;
+      try {
+        const data = await api('saveEvent', { event: { ...found, status } });
+        const idx = state.events.findIndex((item) => item.id === found.id);
+        if (idx !== -1) state.events[idx] = data.event || { ...found, status };
+        renderEvents();
+        renderEventMode();
+        renderOverviewEvents();
+        showToast(status === 'published' ? 'Initiative published.' : 'Initiative moved to draft.');
+      } catch (err) {
+        showToast(err.message || 'Could not update the initiative.');
+      } finally {
+        toggle.disabled = false;
+      }
+      return;
+    }
+
+    const del = event.target.closest('[data-delete-event]');
+    if (del) {
+      const found = state.events.find((item) => item.id === del.dataset.deleteEvent);
+      if (!found) return;
+      const ok = await confirmAction({
+        title: 'Delete this initiative?',
+        copy: `“${found.title}” will be removed from the site and the events list. Registrations and initiative responses are never deleted.`,
+        okLabel: 'Delete initiative'
+      });
+      if (!ok) return;
+      del.disabled = true;
+      try {
+        await api('deleteEvent', { id: found.id });
+        state.events = state.events.filter((item) => item.id !== found.id);
+        renderEvents();
+        renderEventMode();
+        renderOverviewEvents();
+        showToast('Initiative deleted. Registrations were not touched.');
+      } catch (err) {
+        showToast(err.message || 'Could not delete the initiative.');
+      } finally {
+        del.disabled = false;
+      }
+    }
+  });
+
+  /* ============================================================
+     RENDER — COMMUNITY
+     ============================================================ */
+  function renderCommunity() {
+    const listNode = $('community-list');
+    const empty = $('community-empty');
+    if (!listNode) return;
+    const c = counts();
+    if ($('community-stats')) {
+      $('community-stats').innerHTML = [
+        ['Accepted volunteers', c.accepted],
+        ['Waiting applicants', c.pending],
+        ['Initiative interest', c.initiative],
+        ['Cities represented', c.cities]
+      ].map(([label, value]) => `<article class="kpi"><span class="kpi-label">${esc(label)}</span><strong>${esc(value)}</strong></article>`).join('');
+    }
+    if ($('community-count')) $('community-count').textContent = `${c.all} volunteer${c.all === 1 ? '' : 's'}`;
+
+    const roles = new Set();
+    state.apps.forEach((app) => parseRoles(parseExtra(app).skills).forEach((role) => roles.add(role)));
+    const roleSelect = $('community-role');
+    if (roleSelect) {
+      const current = state.communityRole;
+      roleSelect.innerHTML = '<option value="all">All roles</option>' +
+        [...roles].sort().map((role) => `<option value="${esc(role)}"${role === current ? ' selected' : ''}>${esc(role)}</option>`).join('');
+    }
+
+    const q = state.communitySearch.trim().toLowerCase();
+    const list = state.apps.filter((app) => {
+      const x = parseExtra(app);
+      if (state.communityStatus !== 'all' && (app.status || 'pending') !== state.communityStatus) return false;
+      if (state.communityRole !== 'all' && !parseRoles(x.skills).includes(state.communityRole)) return false;
+      if (!q) return true;
+      return [app.name, app.email, app.number, x.city, x.skills, x.idea, x.talents].join(' ').toLowerCase().includes(q);
+    });
+
+    listNode.innerHTML = list.map((app) => {
+      const x = parseExtra(app);
+      const roles = parseRoles(x.skills);
+      return `<article class="community-card">
+        <div class="community-head">
+          <span class="community-avatar" aria-hidden="true">${initials(app.name)}</span>
+          <div><strong>${esc(app.name || 'Unnamed volunteer')}</strong><small>${esc(x.city || 'No city')} · ${esc(x.availability || 'No availability')}</small></div>
+          <span class="status status-${esc(app.status || 'pending')}">${esc(app.status || 'pending')}</span>
+        </div>
+        <div class="community-tags">${roles.map((role) => `<span>${esc(role)}</span>`).join('') || '<span>No role chosen</span>'}</div>
+        <p class="community-meta">${esc(x.idea ? x.idea.slice(0, 130) : 'No idea shared yet.')}${x.eventChoice === 'yes' ? ' · Initiative interest' : ''}</p>
+        <div class="community-actions">
+          <button type="button" class="admin-btn admin-btn-quiet admin-btn-mini" data-open-app="${esc(app.id)}">View</button>
+          <a class="admin-btn admin-btn-quiet admin-btn-mini" href="${esc(volunteerRequestLink(app))}" target="_blank" rel="noopener">WhatsApp</a>
+        </div>
+      </article>`;
+    }).join('');
+    if (empty) empty.hidden = list.length !== 0;
+  }
+
+  /* ============================================================
+     RENDER — CONTENT
+     ============================================================ */
+  const CONTENT_FIELDS = [
+    ['heroTitle', 'Hero headline', 'text'],
+    ['heroLead', 'Hero paragraph', 'textarea'],
+    ['philosophyTitle', 'Philosophy headline', 'text'],
+    ['philosophyLead', 'Philosophy paragraph', 'textarea'],
+    ['opportunitiesTitle', 'Opportunities headline', 'text'],
+    ['opportunitiesLead', 'Opportunities paragraph', 'textarea'],
+    ['impactTitle', 'Community impact headline', 'text'],
+    ['impactLead', 'Community impact paragraph', 'textarea'],
+    ['joinTitle', 'Join section headline', 'text'],
+    ['joinLead', 'Join section paragraph', 'textarea'],
+    ['contactEmail', 'Public contact email', 'text']
+  ];
+
+  function renderContent(force = false) {
+    const wrap = $('content-fields');
+    if (!wrap) return;
+    if (!wrap.dataset.built) {
+      wrap.innerHTML = CONTENT_FIELDS.map(([key, label, type]) => `
+        <label class="admin-field ${type === 'textarea' ? 'full' : ''}">
+          <span>${esc(label)}</span>
+          ${type === 'textarea'
+            ? `<textarea data-content-key="${esc(key)}" rows="3" maxlength="600"></textarea>`
+            : `<input type="text" data-content-key="${esc(key)}" maxlength="160">`}
+          <small>Leave empty to use the built-in copy.</small>
+        </label>`).join('');
+      wrap.dataset.built = '1';
+      wrap.addEventListener('input', () => { state.contentDirty = true; });
+    }
+    if (force || !state.contentDirty) {
+      wrap.querySelectorAll('[data-content-key]').forEach((input) => {
+        input.value = state.content[input.dataset.contentKey] || '';
+      });
+    }
+    if ($('content-stamp')) {
+      $('content-stamp').textContent = Object.values(state.content).some(Boolean) ? 'Custom copy is live' : 'Built-in copy';
+    }
+  }
+
+  $('content-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const content = {};
+    document.querySelectorAll('[data-content-key]').forEach((input) => {
+      content[input.dataset.contentKey] = input.value.trim();
+    });
+    const button = $('content-save');
+    const errorNode = $('content-error');
+    if (errorNode) errorNode.textContent = '';
+    if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+    try {
+      const data = await api('saveContent', { content });
+      state.content = data.content || content;
+      state.contentDirty = false;
+      renderContent(true);
+      showToast('Public copy saved.');
+    } catch (err) {
+      if (errorNode) errorNode.textContent = err.message || 'Could not save public copy.';
+      showToast(err.message || 'Could not save public copy.');
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'Save public copy'; }
+    }
+  });
+
+  /* ============================================================
+     RENDER — RATINGS
+     ============================================================ */
+  function ratingStarSpans(value) {
     const filled = Math.max(0, Math.min(5, Math.round(Number(value) || 0)));
-    return [1, 2, 3, 4, 5].map((n) => `<span class="${n <= filled ? 'is-filled' : ''}" style="--i:${n - 1}">${n <= filled ? '★' : '☆'}</span>`).join('');
+    return [1, 2, 3, 4, 5].map((n) => `<span class="${n <= filled ? 'is-filled' : ''}">${n <= filled ? '★' : '☆'}</span>`).join('');
   }
 
   function pageLabel(page) {
@@ -274,273 +950,641 @@
   }
 
   function renderRatings() {
-    if (!el.ratingsPanel) return;
-    const list = Array.isArray(ratings) ? ratings : [];
-    const count = list.length;
-    const total = list.reduce((sum, r) => sum + (Number(r.rating) || 0), 0);
-    const average = count ? total / count : 0;
-    const breakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    list.forEach(r => {
-      const n = Math.round(Number(r.rating) || 0);
-      if (breakdown[n] != null) breakdown[n] += 1;
-    });
+    const listNode = $('ratings-list');
+    if (!listNode) return;
+    const list = state.ratings;
+    const summary = state.ratingSummary;
+    const count = summary.count || list.length;
+    const average = count ? Number(summary.average || 0) : 0;
+    const breakdown = summary.breakdown || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
 
-    if (el.sideRatings) el.sideRatings.textContent = String(count);
-    if (el.ratingsAverage) el.ratingsAverage.textContent = count ? average.toFixed(1) : '–';
-    if (el.ratingsStars) el.ratingsStars.textContent = ratingStars(average);
-    if (el.ratingsCount) el.ratingsCount.textContent = count ? `${count} rating${count === 1 ? '' : 's'}` : 'No ratings yet';
-    if (el.ratingsScore) {
-      el.ratingsScore.setAttribute('aria-label', count
-        ? `Average ${average.toFixed(1)} out of 5 from ${count} rating${count === 1 ? '' : 's'}`
-        : 'No ratings yet');
+    if ($('ratings-average')) $('ratings-average').textContent = count ? average.toFixed(1) : '—';
+    if ($('ratings-stars')) $('ratings-stars').textContent = count ? ratingStarSpans(average).replace(/<[^>]+>/g, '') : '☆☆☆☆☆';
+    if ($('ratings-count')) $('ratings-count').textContent = count ? `${count} rating${count === 1 ? '' : 's'}` : 'No ratings yet';
+    if ($('side-ratings')) $('side-ratings').textContent = String(count);
+    if ($('ratings-status')) {
+      $('ratings-status').textContent = count
+        ? `${count} anonymous rating${count === 1 ? '' : 's'} received. Only stars, an optional idea and the page are stored.`
+        : 'No ratings received yet.';
     }
 
-    if (el.ratingsBars) {
-      el.ratingsBars.innerHTML = [5, 4, 3, 2, 1].map(n => {
-        const pct = count ? Math.round((breakdown[n] / count) * 100) : 0;
+    if ($('ratings-bars')) {
+      $('ratings-bars').innerHTML = [5, 4, 3, 2, 1].map((n) => {
+        const value = Number(breakdown[n] || 0);
+        const pct = count ? Math.round((value / count) * 100) : 0;
         return `<div class="ratings-bar-row">
-          <span class="ratings-bar-label">${n} ★</span>
+          <span>${n} ★</span>
           <span class="ratings-bar-track" aria-hidden="true"><i data-pct="${pct}"></i></span>
-          <b>${breakdown[n]}</b>
+          <b>${value}</b>
         </div>`;
       }).join('');
-      el.ratingsBars.hidden = count === 0;
-      if (window.requestAnimationFrame) {
-        requestAnimationFrame(() => {
-          el.ratingsBars.querySelectorAll('i[data-pct]').forEach(bar => {
-            bar.style.width = `${bar.dataset.pct}%`;
-          });
+      requestAnimationFrame(() => {
+        document.querySelectorAll('#ratings-bars i[data-pct]').forEach((bar) => {
+          bar.style.width = `${bar.dataset.pct}%`;
         });
-      }
+      });
     }
 
-    if (el.ratingsList) {
-      el.ratingsList.innerHTML = list.slice(0, 100).map(r => `
-        <article class="rating-row">
-          <div class="rating-row-head">
-            <span class="rating-pill" aria-label="${escapeHtml(String(r.rating))} out of 5">${starSpans(r.rating)}</span>
-            <time datetime="${escapeHtml(r.createdAt || '')}">${escapeHtml(fmtDate(r.createdAt))}</time>
-          </div>
-          ${r.note ? `<p class="rating-idea"><span>Idea</span> ${escapeHtml(r.note)}</p>` : '<p class="rating-row-note">No idea shared — this part is optional.</p>'}
-          ${r.page ? `<small>${escapeHtml(pageLabel(r.page))}</small>` : ''}
-        </article>`).join('');
-    }
-    if (el.ratingsEmpty) el.ratingsEmpty.hidden = count !== 0;
+    listNode.innerHTML = list.map((rating) => `
+      <article class="rating-row">
+        <div class="rating-row-head">
+          <span class="rating-pill" aria-label="${esc(rating.rating)} out of 5">${ratingStarSpans(rating.rating)}</span>
+          <time datetime="${esc(rating.createdAt || '')}">${esc(fmtDate(rating.createdAt))}</time>
+        </div>
+        ${rating.note ? `<p class="rating-idea"><span>Idea</span>${esc(rating.note)}</p>` : '<p class="rating-row-note">No idea shared — this part is optional.</p>'}
+        ${rating.page ? `<small>${esc(pageLabel(rating.page))}</small>` : ''}
+      </article>`).join('');
+    const empty = $('ratings-empty');
+    if (empty) empty.hidden = list.length !== 0;
+    renderOverviewRatings();
+    renderOverview();
   }
 
   async function loadRatings(quiet = true) {
-    if (ratingsLoading) return;
-    ratingsLoading = true;
     try {
       const data = await api('ratings');
-      ratings = Array.isArray(data.ratings) ? data.ratings : [];
-      ratingsLoaded = true;
-      if (el.ratingsSub) el.ratingsSub.textContent = 'Ratings sent from the public site. Anonymous — no names or emails are stored.';
-      renderRatings();
+      state.ratings = Array.isArray(data.ratings) ? data.ratings : [];
+      state.ratingSummary = data.summary || {
+        count: state.ratings.length,
+        average: state.ratings.length
+          ? state.ratings.reduce((sum, r) => sum + Number(r.rating || 0), 0) / state.ratings.length
+          : 0,
+        breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
+      };
+      state.ratingsLoaded = true;
+      if (state.view === 'ratings') renderRatings();
+      else { renderOverviewRatings(); renderOverview(); }
     } catch (err) {
-      ratingsLoaded = true;
-      ratings = [];
-      renderRatings();
-      if (el.ratingsSub) el.ratingsSub.textContent = 'Could not load ratings. Redeploy the Apps Script backend, then press Refresh.';
+      state.ratingsLoaded = true;
       if (!quiet) showToast(err.message || 'Could not load ratings.');
-    } finally {
-      ratingsLoading = false;
+      if ($('ratings-status')) $('ratings-status').textContent = 'Could not load ratings. Check the backend connection, then refresh.';
     }
   }
 
-  function renderStats() {
-    const c = counts();
-    el.stats.innerHTML = `
-      <div class="stat"><div><strong>${c.all}</strong><span>Total</span></div><i>◈</i></div>
-      <div class="stat pending"><div><strong>${c.pending}</strong><span>Pending</span></div><i>◷</i></div>
-      <div class="stat accepted"><div><strong>${c.accepted}</strong><span>Accepted</span></div><i>✓</i></div>
-      <div class="stat rejected"><div><strong>${c.rejected}</strong><span>Rejected</span></div><i>×</i></div>
-      <div class="stat followup"><div><strong>${c.followup}</strong><span>Follow-up</span></div><i>!</i></div>`;
-    ['all', 'pending', 'accepted', 'rejected', 'followup'].forEach(k => {
-      const node = $(`side-${k}`);
-      if (node) node.textContent = String(c[k]);
-    });
-    const ratio = `${c.pending} pending · ${c.accepted} accepted · ${c.rejected} rejected`;
-    if (el.connection) el.connection.title = ratio;
-    if (el.connectionRing) {
-      const total = Math.max(1, c.all);
-      const pendingEnd = (c.pending / total) * 360;
-      const acceptedEnd = pendingEnd + (c.accepted / total) * 360;
-      const rejectedEnd = acceptedEnd + (c.rejected / total) * 360;
-      el.connectionRing.style.setProperty('--ring-pending', `${pendingEnd.toFixed(2)}deg`);
-      el.connectionRing.style.setProperty('--ring-accepted', `${acceptedEnd.toFixed(2)}deg`);
-      el.connectionRing.style.setProperty('--ring-rejected', `${rejectedEnd.toFixed(2)}deg`);
-      el.connectionRing.title = ratio;
-    }
+  /* ============================================================
+     RENDER — SETTINGS / ACCOUNT
+     ============================================================ */
+  function renderSettings() {
+    const backend = API ? 'Google Apps Script + Google Sheet' : 'Local Express + SQLite';
+    if ($('settings-backend')) $('settings-backend').textContent = backend;
+    if ($('settings-admin-email')) $('settings-admin-email').textContent = state.config.adminEmail || 'Not configured';
+    if ($('settings-whatsapp')) $('settings-whatsapp').textContent = state.config.whatsappNumber || 'Not configured';
+    if ($('settings-email')) $('settings-email').textContent = state.config.gmailConfigured ? 'Gmail configured' : 'Email not configured';
+    if ($('settings-sync')) $('settings-sync').textContent = state.lastSync ? `Last full sync ${fmtDate(state.lastSync)}` : 'No sync yet.';
+    setConnection(state.lastSync !== null, state.lastSync ? 'Connected' : 'Disconnected');
   }
 
-  function renderBulkBar() {
-    if (!el.bulkBar) return;
-    el.bulkBar.hidden = selected.size === 0 || activeView === 'ratings';
-    if (el.selectedCount) el.selectedCount.textContent = String(selected.size);
+  function renderAccount() {
+    if ($('account-activity')) $('account-activity').textContent = fmtDate(new Date().toISOString());
+    if ($('account-backend')) $('account-backend').textContent = API ? 'Google Apps Script' : 'Local Express + SQLite';
   }
 
-  function emailNote(app) {
-    if (app.status === 'accepted') {
-      if (app.acceptanceEmailSentAt) return `<div class="email-note ok">✓ Acceptance email sent ${escapeHtml(fmtDate(app.acceptanceEmailSentAt))}</div>`;
-      if (app.acceptanceEmailError) return `<div class="email-note bad">⚠ Email failed: ${escapeHtml(app.acceptanceEmailError)}</div>`;
-      return '<div class="email-note">Accepted. Acceptance email not sent yet.</div>';
-    }
-    if (app.status === 'rejected') {
-      if (app.rejectionEmailSentAt) return `<div class="email-note ok">✓ Rejection email sent ${escapeHtml(fmtDate(app.rejectionEmailSentAt))}</div>`;
-      if (app.rejectionEmailError) return `<div class="email-note bad">⚠ Email failed: ${escapeHtml(app.rejectionEmailError)}</div>`;
-      return '<div class="email-note">Rejected. Rejection email not sent yet — older records may need a manual resend after redeploy.</div>';
-    }
-    return '';
-  }
-
-  function resendLabel(app) {
-    return app.status === 'rejected' ? 'Resend rejection email' : 'Resend acceptance email';
-  }
-
-  function appCard(app) {
-    const x = parseExtra(app);
-    const status = app.status || 'pending';
-    const wa = escapeHtml(adminWaLink(app));
-    const ask = escapeHtml(volunteerRequestLink(app));
-    const snippet = x.idea
-      ? `💡 ${x.idea.replace(/\s+/g, ' ').slice(0, 180)}`
-      : (x.message ? x.message.replace(/\s+/g, ' ').slice(0, 180) : (app.more || 'No message yet.'));
-    return `<article class="app-card ${selected.has(app.id) ? 'selected' : ''}" data-id="${escapeHtml(app.id)}">
-      <div class="app-head">
-        <div class="app-identity">
-          <input class="app-check" type="checkbox" data-select="${escapeHtml(app.id)}" ${selected.has(app.id) ? 'checked' : ''} aria-label="Select ${escapeHtml(app.name || 'volunteer')}">
-          <img class="app-avatar" src="assets/logo.jpg" alt="">
-          <div>
-            <div class="app-name">${escapeHtml(app.name || 'Unnamed volunteer')}</div>
-            <div class="app-meta">${escapeHtml(app.email || '-')} · ${escapeHtml(app.number || '-')} · Submitted ${escapeHtml(fmtDate(app.submittedAt))}</div>
-          </div>
-        </div>
-        <div class="app-status-wrap">
-          <span class="status status-${escapeHtml(status)}">${escapeHtml(status)}</span>
-          <button class="btn btn-mini btn-ghost" type="button" data-action="details">View details</button>
-        </div>
-      </div>
-      <div class="app-chips">
-        ${x.city ? `<span class="chip">📍 ${escapeHtml(x.city)}</span>` : ''}
-        ${x.availability ? `<span class="chip strong">◷ ${escapeHtml(x.availability)}</span>` : ''}
-        ${x.contactPreference ? `<span class="chip">✉ ${escapeHtml(x.contactPreference)}</span>` : ''}
-        <span class="chip">${app.experience === 'yes' ? 'Experienced' : 'New volunteer'}</span>
-        ${needsFollowUp(app) ? '<span class="chip strong">! Follow-up</span>' : ''}
-      </div>
-      <p class="app-snippet"><strong>About:</strong> ${escapeHtml(snippet)}${snippet.length >= 180 ? '…' : ''}</p>
-      ${emailNote(app)}
-      <div class="card-actions">
-        <a class="btn btn-wa" href="${wa}" target="_blank" rel="noopener">📤 Send details to my WhatsApp</a>
-        <a class="btn btn-wa" href="${ask}" target="_blank" rel="noopener">💬 Ask volunteer for details</a>
-        <button class="btn btn-ghost" type="button" data-action="copy">Copy details</button>
-        <button class="btn btn-ok" type="button" data-action="accept" ${status === 'accepted' ? 'disabled' : ''}>Accept + send email</button>
-        <button class="btn btn-danger" type="button" data-action="reject" ${status === 'rejected' ? 'disabled' : ''}>Reject</button>
-        <button class="btn btn-ghost" type="button" data-action="pending" ${status === 'pending' ? 'disabled' : ''}>Mark pending</button>
-        ${['accepted', 'rejected'].includes(status) ? `<button class="btn btn-ghost" type="button" data-action="resend">${resendLabel(app)}</button>` : ''}
-      </div>
-    </article>`;
-  }
-
-  function render() {
-    renderStats();
-    const isRatings = activeView === 'ratings';
-    const list = filteredApps();
-    el.appsList.innerHTML = list.map(appCard).join('');
-    el.appsEmpty.hidden = isRatings || list.length !== 0;
-
-    const toolbar = document.querySelector('.toolbar-panel');
-    const rail = document.querySelector('.apps-rail-wrap');
-    if (toolbar) toolbar.hidden = isRatings;
-    if (rail) rail.hidden = isRatings;
-    if (el.ratingsPanel) el.ratingsPanel.hidden = !isRatings;
-
-    renderBulkBar();
-    const time = new Date().toLocaleTimeString();
-    el.configInfo.textContent = `${apps.length} application${apps.length === 1 ? '' : 's'} loaded · WhatsApp ${config.whatsappNumber || '-'} · ${config.adminEmail || '-'} · Last sync ${time}`;
-    if (isRatings) renderRatings();
-    if (isRatings && !ratingsLoaded) loadRatings();
-    if (window.requestAnimationFrame) requestAnimationFrame(updateScrollRail);
-    else updateScrollRail();
-  }
-
-  async function load(quiet = false) {
+  /* ============================================================
+     DATA LOADING
+     ============================================================ */
+  async function loadApplications(quiet = false) {
+    if ($('registrations-status')) $('registrations-status').textContent = 'Loading registrations…';
     try {
       const data = await api('list');
-      apps = data.applications || [];
-      config = data.config || {};
-      selected = new Set([...selected].filter(id => apps.some(a => a.id === id)));
-      setConnection(true);
-      render();
-      if (!quiet) showToast('Applications refreshed.');
+      state.apps = Array.isArray(data.applications) ? data.applications : [];
+      if (data.config) state.config = data.config;
+      setConnection(true, 'Connected');
+      renderOverview();
+      if (state.view === 'registrations') renderRegistrations();
+      if (state.view === 'community') renderCommunity();
+      if (state.view === 'event-mode') renderInterested();
+      if (!quiet) showToast('Registrations refreshed.');
     } catch (err) {
-      setConnection(false, 'Sync failed');
+      setConnection(false, err.status === 401 ? 'Wrong password' : 'Sync failed');
+      if ($('registrations-status')) {
+        $('registrations-status').textContent = err.status === 401
+          ? 'The admin password was rejected. Lock the dashboard and sign in again.'
+          : 'Could not load registrations. Check the connection, then refresh.';
+      }
+      if (!quiet) showToast(err.message || 'Could not load registrations.');
       throw err;
     }
   }
 
-  async function login(password) {
-    setPass(password);
-    await load(true);
-    el.loginPanel.hidden = true;
-    el.dashboard.hidden = false;
-    el.logout.hidden = false;
-    el.loginError.textContent = '';
-    loadRatings();
+  async function loadEvents(quiet = true) {
+    try {
+      const data = await api('events');
+      state.events = Array.isArray(data.events) ? data.events : [];
+      if (state.view === 'events') renderEvents();
+      if (state.view === 'event-mode') renderEventMode();
+      renderOverviewEvents();
+    } catch (err) {
+      if (!quiet) showToast(err.message || 'Could not load events.');
+    }
   }
 
-  el.loginForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    el.loginError.textContent = '';
+  async function loadPublicConfig() {
     try {
-      await login(el.password.value);
+      const data = await api('publicConfig');
+      if (data.eventMode) state.eventMode = { ...state.eventMode, ...data.eventMode };
+      if (data.content) state.content = data.content;
+      if (state.view === 'event-mode') renderEventMode();
+      if (state.view === 'content') renderContent();
+      renderOverviewMode();
+    } catch (_) {
+      // Event Mode falls back to its safe default (off) if the backend is older.
+    }
+  }
+
+  async function loadEverything(quiet = false) {
+    await loadApplications(quiet);
+    await Promise.all([loadEvents(true), loadPublicConfig(), loadRatings(true)]);
+    state.lastSync = new Date().toISOString();
+    renderOverview();
+    if (state.view === 'registrations') renderRegistrations();
+    if (state.view === 'community') renderCommunity();
+    if (state.view === 'event-mode') renderEventMode();
+    if (state.view === 'events') renderEvents();
+    if (state.view === 'content') renderContent();
+    if (state.view === 'ratings') renderRatings();
+    if (state.view === 'settings') renderSettings();
+  }
+
+  async function refreshAll() {
+    const button = $('refresh-btn');
+    if (button) { button.disabled = true; button.textContent = 'Refreshing…'; }
+    try {
+      await loadEverything(true);
+      showToast('Dashboard refreshed.');
     } catch (err) {
-      clearPass();
-      setConnection(false);
-      el.loginError.textContent = err.status === 401 ? 'Wrong password. Please try again.' : (err.message || 'Could not open the dashboard.');
+      showToast(err.message || 'Refresh failed.');
+    } finally {
+      if (button) { button.disabled = false; button.innerHTML = '<span aria-hidden="true">↻</span> Refresh'; }
+    }
+  }
+
+  $('refresh-btn')?.addEventListener('click', refreshAll);
+  $('settings-refresh')?.addEventListener('click', refreshAll);
+
+  /* ============================================================
+     EVENT MODE ACTIONS
+     ============================================================ */
+  ['event-mode-title', 'event-mode-description', 'event-mode-intro', 'event-mode-initiative'].forEach((id) => {
+    $(id)?.addEventListener('input', () => { state.eventModeDirty = true; });
+    $(id)?.addEventListener('change', () => { state.eventModeDirty = true; });
+  });
+
+  $('event-mode-toggle')?.addEventListener('change', () => {
+    state.eventModeDirty = true;
+    const on = $('event-mode-toggle').checked;
+    if ($('event-mode-toggle-label')) $('event-mode-toggle-label').textContent = on ? 'Event participation on' : 'Event participation off';
+    if ($('event-mode-state')) {
+      $('event-mode-state').textContent = on ? 'On' : 'Off';
+      $('event-mode-state').className = `mode-badge ${on ? 'is-on' : 'is-off'}`;
     }
   });
 
-  el.togglePassword?.addEventListener('click', () => {
-    const show = el.password.type === 'password';
-    el.password.type = show ? 'text' : 'password';
-    el.togglePassword.textContent = show ? 'Hide' : 'Show';
-    el.togglePassword.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  $('event-mode-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = $('event-mode-save');
+    const errorNode = $('event-mode-error');
+    if (errorNode) errorNode.textContent = '';
+    const payload = {
+      enabled: !!$('event-mode-toggle')?.checked,
+      title: $('event-mode-title')?.value.trim() || '',
+      description: $('event-mode-description')?.value.trim() || '',
+      intro: $('event-mode-intro')?.value.trim() || '',
+      initiativeId: $('event-mode-initiative')?.value || ''
+    };
+    if (!payload.title) {
+      if (errorNode) errorNode.textContent = 'Please give the initiative a title.';
+      $('event-mode-title')?.focus();
+      return;
+    }
+    if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+    try {
+      const data = await api('saveEventMode', payload);
+      state.eventMode = data.eventMode || { ...state.eventMode, ...payload, updatedAt: new Date().toISOString() };
+      state.eventModeDirty = false;
+      renderEventMode(true);
+      renderOverviewMode();
+      showToast(payload.enabled ? 'Event Mode is on. The initiative section is live.' : 'Event Mode is off. Existing responses were kept.');
+    } catch (err) {
+      if (errorNode) errorNode.textContent = err.message || 'Could not save Event Mode.';
+      showToast(err.message || 'Could not save Event Mode.');
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'Save Event Mode'; }
+    }
   });
 
-  el.logout?.addEventListener('click', () => {
-    clearPass();
-    selected.clear();
-    closeDrawer();
-    el.dashboard.hidden = true;
-    el.loginPanel.hidden = false;
-    el.logout.hidden = true;
-    el.password.value = '';
-    apps = [];
-    ratings = [];
-    ratingsLoaded = false;
-    ratingsLoading = false;
-    activeView = 'all';
-    renderRatings();
-    setConnection(false);
+  /* ============================================================
+     REGISTRATION FILTERS + DRAWER
+     ============================================================ */
+  $('search-input')?.addEventListener('input', () => {
+    state.search = $('search-input').value || '';
+    state.page = 1;
+    renderRegistrations();
+  });
+  $('filter-status')?.addEventListener('change', () => {
+    state.status = $('filter-status').value || 'all';
+    state.page = 1;
+    renderRegistrations();
+  });
+  $('sort-order')?.addEventListener('change', () => {
+    state.sort = $('sort-order').value || 'newest';
+    state.page = 1;
+    renderRegistrations();
+  });
+  $('page-size')?.addEventListener('change', () => {
+    state.perPage = Number($('page-size').value) || 25;
+    state.page = 1;
+    renderRegistrations();
+  });
+  $('pagination-prev')?.addEventListener('click', () => {
+    state.page = Math.max(1, state.page - 1);
+    renderRegistrations();
+  });
+  $('pagination-next')?.addEventListener('click', () => {
+    state.page += 1;
+    renderRegistrations();
+  });
+  $('clear-filters')?.addEventListener('click', () => {
+    state.search = '';
+    state.status = 'all';
+    state.sort = 'newest';
+    state.page = 1;
+    if ($('search-input')) $('search-input').value = '';
+    if ($('filter-status')) $('filter-status').value = 'all';
+    if ($('sort-order')) $('sort-order').value = 'newest';
+    renderRegistrations();
   });
 
-  async function refresh() {
-    el.refresh.disabled = true;
-    try { await load(true); await loadRatings(true); showToast('Refreshed.'); }
-    catch (err) { showToast(err.message || 'Refresh failed.'); }
-    finally { el.refresh.disabled = false; }
+  document.addEventListener('click', (event) => {
+    const open = event.target.closest('[data-open-app]');
+    if (open) {
+      event.preventDefault();
+      const id = open.dataset.openApp;
+      const app = state.apps.find((item) => item.id === id);
+      if (app) openDrawer(app);
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const card = event.target.closest?.('.reg-card[data-open-app]');
+    if (!card || event.target !== card) return;
+    event.preventDefault();
+    const app = state.apps.find((item) => item.id === card.dataset.openApp);
+    if (app) openDrawer(app);
+  });
+
+  function emailNote(app) {
+    if (app.status === 'accepted') {
+      if (app.acceptanceEmailSentAt) return `<div class="email-note ok">✓ Acceptance email sent ${esc(fmtDate(app.acceptanceEmailSentAt))}</div>`;
+      if (app.acceptanceEmailError) return `<div class="email-note bad">⚠ Email failed: ${esc(app.acceptanceEmailError)}</div>`;
+      return '<div class="email-note">Accepted. Acceptance email not sent yet.</div>';
+    }
+    if (app.status === 'rejected') {
+      if (app.rejectionEmailSentAt) return `<div class="email-note ok">✓ Rejection email sent ${esc(fmtDate(app.rejectionEmailSentAt))}</div>`;
+      if (app.rejectionEmailError) return `<div class="email-note bad">⚠ Email failed: ${esc(app.rejectionEmailError)}</div>`;
+      return '<div class="email-note">Rejected. Rejection email not sent yet.</div>';
+    }
+    return '';
   }
-  el.refresh?.addEventListener('click', refresh);
-  el.sidebarRefresh?.addEventListener('click', refresh);
 
-  el.autoRefresh?.addEventListener('change', () => {
-    clearInterval(autoTimer);
-    if (el.autoRefresh.checked) {
-      autoTimer = setInterval(() => {
-        if (el.dashboard.hidden) return;
-        load(true).catch(() => {});
-        loadRatings(true);
+  function drawerMarkup(app) {
+    const x = parseExtra(app);
+    const status = app.status || 'pending';
+    return `
+      <section class="detail-card">
+        <h3>Contact</h3>
+        <div class="detail-grid">
+          <div class="detail-item"><strong>Phone</strong><span>${esc(app.number || '—')}</span></div>
+          <div class="detail-item"><strong>Email</strong><span>${esc(app.email || '—')}</span></div>
+          <div class="detail-item"><strong>City / area</strong><span>${esc(x.city || '—')}</span></div>
+          <div class="detail-item"><strong>Preferred contact</strong><span>${esc(x.contactPreference || '—')}</span></div>
+        </div>
+      </section>
+
+      <section class="detail-card">
+        <h3>Volunteer profile</h3>
+        <div class="detail-grid">
+          <div class="detail-item"><strong>Age</strong><span>${esc(app.age || '—')}</span></div>
+          <div class="detail-item"><strong>Status</strong><span><span class="status status-${esc(status)}">${esc(status)}</span></span></div>
+          <div class="detail-item"><strong>Availability</strong><span>${esc(x.availability || '—')}</span></div>
+          <div class="detail-item"><strong>Experience</strong><span>${app.experience === 'yes' ? 'Yes' : 'No'}</span></div>
+          <div class="detail-item full"><strong>Experience details</strong><span>${esc(app.experience === 'yes' ? (app.experienceDetails || '—') : 'No previous experience reported')}</span></div>
+          <div class="detail-item full"><strong>Roles</strong><span>${esc(x.skills || '—')}</span></div>
+          <div class="detail-item full"><strong>Heard about us</strong><span>${esc(x.hearAbout || '—')}</span></div>
+          <div class="detail-item full"><strong>What they did before</strong><span>${esc(x.past || '—')}</span></div>
+          <div class="detail-item full"><strong>Talents</strong><span>${esc(x.talents || '—')}</span></div>
+          <div class="detail-item full"><strong>Their idea</strong><span>${esc(x.idea || '—')}</span></div>
+          <div class="detail-item full"><strong>Business / project to grow</strong><span>${esc(x.business || '—')}</span></div>
+          <div class="detail-item full"><strong>About them</strong><span>${esc(x.message || '—')}</span></div>
+          <div class="detail-item full"><strong>Consent</strong><span>${esc(x.consent || 'Given in application')}</span></div>
+        </div>
+      </section>
+
+      <section class="detail-card">
+        <h3>Initiative</h3>
+        <div class="detail-grid">
+          <div class="detail-item"><strong>Interested</strong><span>${x.eventChoice === 'yes' ? 'Yes' : (x.eventChoice === 'no' ? 'No' : 'Not asked / no answer')}</span></div>
+          <div class="detail-item"><strong>Availability</strong><span>${esc(x.eventAvailability || '—')}</span></div>
+          <div class="detail-item full"><strong>Contribution</strong><span>${esc(x.eventInterest || '—')}</span></div>
+          <div class="detail-item full"><strong>Their note</strong><span>${esc(x.eventDetails || '—')}</span></div>
+        </div>
+        <p class="form-note" style="margin-top:0.7rem">Initiative answers are kept even when Event Mode is later switched off.</p>
+      </section>
+
+      <section class="detail-card">
+        <h3>Private admin notes</h3>
+        <div class="notes-field">
+          <label class="sr-only" for="admin-notes">Private notes for this registration</label>
+          <textarea id="admin-notes" rows="4" maxlength="2000" placeholder="Only the HEAVEN admin team can see this.">${esc(app.adminNotes || '')}</textarea>
+          <div class="detail-actions">
+            <button type="button" class="admin-btn admin-btn-primary admin-btn-mini" data-save-notes="${esc(app.id)}">Save notes</button>
+            <span class="form-note">Visible only in this dashboard.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="detail-card">
+        <h3>Record</h3>
+        <div class="detail-grid">
+          <div class="detail-item"><strong>Submitted</strong><span>${esc(fmtDate(app.submittedAt))}</span></div>
+          <div class="detail-item"><strong>Updated</strong><span>${esc(fmtDate(app.updatedAt))}</span></div>
+          <div class="detail-item full"><strong>Application ID</strong><span>${esc(app.id || '—')}</span></div>
+        </div>
+        ${emailNote(app)}
+      </section>
+
+      <section class="detail-card">
+        <h3>Actions</h3>
+        <div class="detail-actions">
+          <a class="admin-btn admin-btn-quiet" href="${esc(adminWaLink(app))}" target="_blank" rel="noopener">📤 Send details to my WhatsApp</a>
+          <a class="admin-btn admin-btn-quiet" href="${esc(volunteerRequestLink(app))}" target="_blank" rel="noopener">💬 Ask volunteer for details</a>
+          <button type="button" class="admin-btn admin-btn-quiet" data-copy-app="${esc(app.id)}">Copy details</button>
+          <button type="button" class="admin-btn admin-btn-ok" data-set-status="accepted" ${status === 'accepted' ? 'disabled' : ''}>Accept + send email</button>
+          <button type="button" class="admin-btn admin-btn-danger" data-set-status="rejected" ${status === 'rejected' ? 'disabled' : ''}>Reject</button>
+          <button type="button" class="admin-btn admin-btn-quiet" data-set-status="pending" ${status === 'pending' ? 'disabled' : ''}>Mark pending</button>
+          ${['accepted', 'rejected'].includes(status) ? `<button type="button" class="admin-btn admin-btn-quiet" data-resend-email="${esc(app.id)}">${status === 'rejected' ? 'Resend rejection email' : 'Resend acceptance email'}</button>` : ''}
+        </div>
+      </section>`;
+  }
+
+  function openDrawer(app) {
+    const drawer = $('detail-drawer');
+    const backdrop = $('drawer-backdrop');
+    if (!drawer || !backdrop) return;
+    state.drawerId = app.id;
+    if ($('drawer-title')) $('drawer-title').textContent = app.name || 'Volunteer';
+    if ($('drawer-body')) $('drawer-body').innerHTML = drawerMarkup(app);
+    backdrop.hidden = false;
+    drawer.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => $('drawer-close')?.focus({ preventScroll: true }), 30);
+    document.addEventListener('keydown', drawerKeydown);
+  }
+
+  function closeDrawer() {
+    const drawer = $('detail-drawer');
+    const backdrop = $('drawer-backdrop');
+    if (!drawer || !backdrop) return;
+    state.drawerId = null;
+    drawer.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+    backdrop.hidden = true;
+    document.body.style.overflow = '';
+    document.removeEventListener('keydown', drawerKeydown);
+  }
+
+  function drawerKeydown(event) {
+    const drawer = $('detail-drawer');
+    if (!drawer) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeDrawer();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusables = Array.from(drawer.querySelectorAll('button:not([disabled]), a[href], input, textarea, select'))
+      .filter((node) => node.getClientRects().length > 0);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  $('drawer-close')?.addEventListener('click', closeDrawer);
+  $('drawer-backdrop')?.addEventListener('click', closeDrawer);
+
+  async function changeStatus(id, status, button) {
+    const app = state.apps.find((item) => item.id === id);
+    if (!app) return;
+    if (status === 'accepted') {
+      const ok = await confirmAction({
+        title: 'Accept this volunteer?',
+        copy: `${app.name || 'This volunteer'} will be marked accepted and an acceptance email will be sent to ${app.email || 'their email'}.`,
+        okLabel: 'Accept + send email'
+      });
+      if (!ok) return;
+    }
+    if (status === 'rejected') {
+      const ok = await confirmAction({
+        title: 'Reject this application?',
+        copy: `${app.name || 'This volunteer'} will be marked rejected and a rejection email will be sent to ${app.email || 'their email'}. Their record stays in the database.`,
+        okLabel: 'Reject + send email'
+      });
+      if (!ok) return;
+    }
+    if (button) button.disabled = true;
+    try {
+      const data = await api('setStatus', { id, status });
+      const idx = state.apps.findIndex((item) => item.id === id);
+      if (idx !== -1) state.apps[idx] = data.application || { ...app, status };
+      refreshDerivedViews();
+      const updated = state.apps.find((item) => item.id === id);
+      if (updated && state.drawerId === id) openDrawer(updated);
+      if (status === 'accepted') showToast(data.emailSent ? 'Accepted. Acceptance email sent.' : `Accepted, but email failed: ${data.emailError || 'check Gmail settings'}`);
+      else if (status === 'rejected') showToast(data.emailSent ? 'Rejected. Rejection email sent.' : `Rejected, but email failed: ${data.emailError || 'check Gmail settings'}`);
+      else showToast('Application marked pending.');
+    } catch (err) {
+      showToast(err.message || 'Action failed.');
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  function refreshDerivedViews() {
+    renderOverview();
+    if (state.view === 'registrations') renderRegistrations();
+    if (state.view === 'community') renderCommunity();
+    if (state.view === 'event-mode') renderInterested();
+  }
+
+  document.addEventListener('click', async (event) => {
+    const statusButton = event.target.closest('[data-set-status]');
+    if (statusButton && state.drawerId) {
+      await changeStatus(state.drawerId, statusButton.dataset.setStatus, statusButton);
+      return;
+    }
+
+    const copyButton = event.target.closest('[data-copy-app]');
+    if (copyButton) {
+      const app = state.apps.find((item) => item.id === copyButton.dataset.copyApp);
+      if (!app) return;
+      await copyText(formatDetails(app));
+      showToast('Application details copied.');
+      return;
+    }
+
+    const saveNotes = event.target.closest('[data-save-notes]');
+    if (saveNotes) {
+      const id = saveNotes.dataset.saveNotes;
+      const notes = $('admin-notes')?.value.trim() || '';
+      saveNotes.disabled = true;
+      try {
+        const data = await api('saveNotes', { id, notes });
+        const idx = state.apps.findIndex((item) => item.id === id);
+        if (idx !== -1) state.apps[idx] = data.application || { ...state.apps[idx], adminNotes: notes };
+        showToast('Private notes saved.');
+      } catch (err) {
+        showToast(err.message || 'Could not save notes.');
+      } finally {
+        saveNotes.disabled = false;
+      }
+      return;
+    }
+
+    const resend = event.target.closest('[data-resend-email]');
+    if (resend) {
+      const id = resend.dataset.resendEmail;
+      const app = state.apps.find((item) => item.id === id);
+      if (!app) return;
+      const type = app.status === 'rejected' ? 'rejection' : 'acceptance';
+      resend.disabled = true;
+      try {
+        const data = await api('resendEmail', { id, type });
+        const idx = state.apps.findIndex((item) => item.id === id);
+        if (idx !== -1) state.apps[idx] = data.application || state.apps[idx];
+        refreshDerivedViews();
+        const updated = state.apps.find((item) => item.id === id);
+        if (updated && state.drawerId === id) openDrawer(updated);
+        showToast(`${type === 'rejection' ? 'Rejection' : 'Acceptance'} email sent again.`);
+      } catch (err) {
+        showToast(err.message || 'Could not resend the email.');
+      } finally {
+        resend.disabled = false;
+      }
+    }
+  });
+
+  /* ============================================================
+     CONFIRM DIALOG
+     ============================================================ */
+  let confirmResolver = null;
+  function confirmAction({ title, copy, okLabel }) {
+    const layer = $('confirm-layer');
+    if (!layer) return Promise.resolve(window.confirm(copy || title));
+    if ($('confirm-title')) $('confirm-title').textContent = title || 'Please confirm';
+    if ($('confirm-copy')) $('confirm-copy').textContent = copy || '';
+    if ($('confirm-ok')) $('confirm-ok').textContent = okLabel || 'Confirm';
+    layer.hidden = false;
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => $('confirm-cancel')?.focus({ preventScroll: true }), 30);
+    return new Promise((resolve) => { confirmResolver = resolve; });
+  }
+  function closeConfirm(result) {
+    const layer = $('confirm-layer');
+    if (layer) layer.hidden = true;
+    if (!state.drawerId) document.body.style.overflow = '';
+    const resolve = confirmResolver;
+    confirmResolver = null;
+    if (resolve) resolve(result);
+  }
+  $('confirm-cancel')?.addEventListener('click', () => closeConfirm(false));
+  $('confirm-ok')?.addEventListener('click', () => closeConfirm(true));
+  document.querySelectorAll('[data-confirm-cancel]').forEach((node) => node.addEventListener('click', () => closeConfirm(false)));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !$('confirm-layer')?.hidden) closeConfirm(false);
+  });
+
+  /* ============================================================
+     COMMUNITY FILTERS
+     ============================================================ */
+  $('community-search')?.addEventListener('input', () => {
+    state.communitySearch = $('community-search').value || '';
+    renderCommunity();
+  });
+  $('community-role')?.addEventListener('change', () => {
+    state.communityRole = $('community-role').value || 'all';
+    renderCommunity();
+  });
+  $('community-status')?.addEventListener('change', () => {
+    state.communityStatus = $('community-status').value || 'all';
+    renderCommunity();
+  });
+
+  /* ============================================================
+     EXPORTS
+     ============================================================ */
+  function downloadCsv(rows, filename) {
+    const csv = '\uFEFF' + rows.map((row) => row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportApplications() {
+    const list = filteredApps();
+    if (!list.length) { showToast('Nothing to export in this view.'); return; }
+    const rows = [[
+      'Name', 'Phone', 'Age', 'Email', 'City', 'Availability', 'Preferred contact', 'Roles', 'Experience',
+      'Experience details', 'Past', 'Talents', 'Idea', 'Business / project', 'Message', 'Initiative interest',
+      'Initiative contribution', 'Initiative availability', 'Initiative note', 'Admin notes', 'Status', 'Submitted', 'ID'
+    ]];
+    list.forEach((app) => {
+      const x = parseExtra(app);
+      rows.push([
+        app.name, app.number, app.age, app.email, x.city, x.availability, x.contactPreference, x.skills,
+        app.experience, app.experienceDetails, x.past, x.talents, x.idea, x.business, x.message,
+        x.eventChoice, x.eventInterest, x.eventAvailability, x.eventDetails, app.adminNotes,
+        app.status, app.submittedAt, app.id
+      ]);
+    });
+    downloadCsv(rows, `heaven-applications-${new Date().toISOString().slice(0, 10)}.csv`);
+    showToast(`${list.length} application${list.length === 1 ? '' : 's'} exported.`);
+  }
+
+  function exportRatings() {
+    if (!state.ratings.length) { showToast('No ratings to export yet.'); return; }
+    const rows = [['Rating', 'Idea', 'Page', 'Created at']];
+    state.ratings.forEach((rating) => rows.push([rating.rating, rating.note || '', rating.page || '', rating.createdAt || '']));
+    downloadCsv(rows, `heaven-ratings-${new Date().toISOString().slice(0, 10)}.csv`);
+    showToast(`${state.ratings.length} rating${state.ratings.length === 1 ? '' : 's'} exported.`);
+  }
+
+  $('export-btn')?.addEventListener('click', () => {
+    if (state.view === 'ratings') exportRatings();
+    else exportApplications();
+  });
+  $('settings-export')?.addEventListener('click', exportApplications);
+  $('settings-export-ratings')?.addEventListener('click', exportRatings);
+  $('ratings-export')?.addEventListener('click', exportRatings);
+
+  /* ============================================================
+     AUTO REFRESH
+     ============================================================ */
+  $('auto-refresh')?.addEventListener('change', () => {
+    clearInterval(state.autoTimer);
+    if ($('auto-refresh').checked) {
+      state.autoTimer = setInterval(() => {
+        if (!$('dashboard') || $('dashboard').hidden) return;
+        loadEverything(true).catch(() => {});
       }, 60000);
       showToast('Auto refresh on — every 60 seconds.');
     } else {
@@ -548,331 +1592,132 @@
     }
   });
 
-  function exportRatingsCSV() {
-    if (!ratings.length) { showToast('No ratings to export yet.'); return; }
-    const rows = [['Rating', 'Note', 'Page', 'Created at']];
-    ratings.forEach(r => rows.push([r.rating, r.note || '', r.page || '', r.createdAt || '']));
-    const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `heaven-ratings-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`${ratings.length} rating${ratings.length === 1 ? '' : 's'} exported.`);
-  }
-
-  function exportCSV() {
-    if (activeView === 'ratings') { exportRatingsCSV(); return; }
-    const list = filteredApps();
-    if (!list.length) { showToast('Nothing to export in this view.'); return; }
-    const rows = [['Name', 'Number', 'Age', 'Email', 'City', 'Availability', 'Preferred contact', 'Skills / roles', 'Experience', 'Experience details', 'Past', 'Talents', 'Idea', 'Business / project', 'Message', 'Status', 'Submitted', 'ID']];
-    list.forEach(a => {
-      const x = parseExtra(a);
-      rows.push([a.name, a.number, a.age, a.email, x.city, x.availability, x.contactPreference, x.skills, a.experience, a.experienceDetails, x.past, x.talents, x.idea, x.business, x.message, a.status, a.submittedAt, a.id]);
-    });
-    const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `heaven-applications-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`${list.length} applications exported.`);
-  }
-  el.exportBtn?.addEventListener('click', exportCSV);
-  el.sidebarExport?.addEventListener('click', exportCSV);
-
-  function updateSidebarActive() {
-    document.querySelectorAll('.side-item[data-view]').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.view === activeView && (el.filter.value === 'all' || activeView !== 'all'));
-    });
-  }
-
-  function leaveRatings() {
-    if (activeView !== 'ratings') return;
-    activeView = 'all';
-    updateSidebarActive();
-  }
-
-  document.querySelectorAll('.side-item[data-view]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      activeView = btn.dataset.view;
-      if (el.filter) el.filter.value = ['pending', 'accepted', 'rejected'].includes(activeView) ? activeView : 'all';
-      updateSidebarActive();
-      render();
-    });
-  });
-  el.filter?.addEventListener('change', () => {
-    activeView = el.filter.value === 'all' ? 'all' : el.filter.value;
-    updateSidebarActive();
-    render();
-  });
-  el.search?.addEventListener('input', () => { leaveRatings(); render(); });
-  el.sort?.addEventListener('change', () => { leaveRatings(); render(); });
-  el.clearSelection?.addEventListener('click', () => { selected.clear(); render(); });
-
-  el.appsList?.addEventListener('change', (e) => {
-    const box = e.target.closest('[data-select]');
-    if (!box) return;
-    const id = box.dataset.select;
-    if (box.checked) selected.add(id); else selected.delete(id);
-    box.closest('.app-card')?.classList.toggle('selected', box.checked);
-    renderBulkBar();
-  });
-
-  async function copyText(text) {
+  /* ============================================================
+     PASSWORD / LOGIN / LOCK
+     ============================================================ */
+  $('password-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const current = $('password-current')?.value || '';
+    const next = $('password-new')?.value || '';
+    const confirm = $('password-confirm')?.value || '';
+    const errorNode = $('password-error');
+    if (errorNode) errorNode.textContent = '';
+    if (current !== getPass()) {
+      if (errorNode) errorNode.textContent = 'The current password does not match this session.';
+      return;
+    }
+    if (next.length < 8) {
+      if (errorNode) errorNode.textContent = 'The new password must be at least 8 characters.';
+      return;
+    }
+    if (next !== confirm) {
+      if (errorNode) errorNode.textContent = 'The new passwords do not match.';
+      return;
+    }
+    const button = $('password-save');
+    if (button) { button.disabled = true; button.textContent = 'Updating…'; }
     try {
-      if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return; }
-    } catch (_) {}
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); } catch (_) {}
-    ta.remove();
-  }
-
-  async function setStatus(id, status, btn) {
-    const app = apps.find(a => a.id === id);
-    if (status === 'rejected' && !window.confirm(`Reject ${app?.name || 'this volunteer'}?`)) return;
-    if (btn) btn.disabled = true;
-    try {
-      const data = await api('setStatus', { id, status });
-      const idx = apps.findIndex(a => a.id === id);
-      if (idx !== -1) apps[idx] = data.application || apps[idx];
-      if (status === 'accepted') {
-        showToast(data.emailSent ? 'Accepted. Acceptance email sent.' : `Accepted, but email failed: ${data.emailError || 'check Gmail config'}`);
-      } else if (status === 'rejected') {
-        showToast(data.emailSent ? 'Rejected. Rejection email sent.' : `Rejected, but email failed: ${data.emailError || 'check Gmail config'}`);
-      } else {
-        showToast('Application marked pending.');
-      }
-      render();
-      if (drawerId === id) openDrawer(id);
+      await api('changePassword', { newPassword: next });
+      setPass(next);
+      if ($('password-current')) $('password-current').value = '';
+      if ($('password-new')) $('password-new').value = '';
+      if ($('password-confirm')) $('password-confirm').value = '';
+      showToast('Admin password updated. Use it next time you sign in.');
     } catch (err) {
-      showToast(err.message || 'Action failed.');
+      if (errorNode) errorNode.textContent = err.message || 'Could not update the password.';
+      showToast(err.message || 'Could not update the password.');
     } finally {
-      if (btn) btn.disabled = false;
-    }
-  }
-
-  document.querySelectorAll('[data-bulk]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const status = btn.dataset.bulk;
-      const ids = [...selected];
-      if (!ids.length) return;
-      const label = status === 'accepted' ? 'accept' : 'reject';
-      if (!window.confirm(`${label.charAt(0).toUpperCase() + label.slice(1)} ${ids.length} selected application${ids.length === 1 ? '' : 's'}?`)) return;
-      btn.disabled = true;
-      let done = 0;
-      for (const id of ids) {
-        try {
-          const data = await api('setStatus', { id, status });
-          const idx = apps.findIndex(a => a.id === id);
-          if (idx !== -1) apps[idx] = data.application || apps[idx];
-          done += 1;
-        } catch (err) { showToast(err.message || 'One action failed.'); }
-      }
-      selected.clear();
-      render();
-      showToast(`${done} application${done === 1 ? '' : 's'} updated.`);
-      btn.disabled = false;
-    });
-  });
-
-  function openDrawer(id) {
-    const app = apps.find(a => a.id === id);
-    if (!app) return;
-    drawerId = id;
-    const x = parseExtra(app);
-    el.drawerTitle.textContent = app.name || 'Volunteer';
-    el.drawerBody.innerHTML = `
-      <div class="detail-group detail-card">
-        <h3>Contact</h3>
-        <div class="detail-grid">
-          <div class="detail-item"><strong>Phone</strong><span>${escapeHtml(app.number || '-')}</span></div>
-          <div class="detail-item"><strong>Email</strong><span>${escapeHtml(app.email || '-')}</span></div>
-          <div class="detail-item"><strong>City / area</strong><span>${escapeHtml(x.city || '-')}</span></div>
-          <div class="detail-item"><strong>Preferred contact</strong><span>${escapeHtml(x.contactPreference || '-')}</span></div>
-        </div>
-      </div>
-      <div class="detail-group detail-card">
-        <h3>Volunteer profile</h3>
-        <div class="detail-grid">
-          <div class="detail-item"><strong>Age</strong><span>${escapeHtml(app.age || '-')}</span></div>
-          <div class="detail-item"><strong>Status</strong><span>${escapeHtml(app.status || 'pending')}</span></div>
-          <div class="detail-item"><strong>Availability</strong><span>${escapeHtml(x.availability || '-')}</span></div>
-          <div class="detail-item"><strong>Experience</strong><span>${app.experience === 'yes' ? 'Yes' : 'No'}</span></div>
-          <div class="detail-item full"><strong>Experience details</strong><span>${escapeHtml(app.experience === 'yes' ? (app.experienceDetails || '-') : 'No previous experience reported')}</span></div>
-          <div class="detail-item full"><strong>Skills / roles</strong><span>${escapeHtml(x.skills || '-')}</span></div>
-          <div class="detail-item full"><strong>Heard about us</strong><span>${escapeHtml(x.hearAbout || '-')}</span></div>
-          <div class="detail-item full"><strong>What they did in the past</strong><span>${escapeHtml(x.past || '-')}</span></div>
-          <div class="detail-item full"><strong>Talents</strong><span>${escapeHtml(x.talents || '-')}</span></div>
-          <div class="detail-item full"><strong>Their idea</strong><span>${escapeHtml(x.idea || '-')}</span></div>
-          <div class="detail-item full"><strong>Business / project to grow</strong><span>${escapeHtml(x.business || '-')}</span></div>
-          <div class="detail-item full"><strong>About them</strong><span>${escapeHtml(x.message || app.more || '-')}</span></div>
-          <div class="detail-item full"><strong>Consent</strong><span>${escapeHtml(x.consent || 'Given in application')}</span></div>
-        </div>
-      </div>
-      <div class="detail-group detail-card">
-        <h3>Record</h3>
-        <div class="detail-grid">
-          <div class="detail-item"><strong>Submitted</strong><span>${escapeHtml(fmtDate(app.submittedAt))}</span></div>
-          <div class="detail-item"><strong>Updated</strong><span>${escapeHtml(fmtDate(app.updatedAt))}</span></div>
-          <div class="detail-item full"><strong>Application ID</strong><span>${escapeHtml(app.id || '-')}</span></div>
-        </div>
-        ${emailNote(app)}
-      </div>
-      <div class="detail-group detail-card">
-        <h3>Quick actions</h3>
-        <div class="detail-actions">
-          <a class="btn btn-wa" href="${escapeHtml(adminWaLink(app))}" target="_blank" rel="noopener">📤 Send full details to my WhatsApp</a>
-          <a class="btn btn-wa" href="${escapeHtml(volunteerRequestLink(app))}" target="_blank" rel="noopener">💬 Ask volunteer for more details</a>
-          <button class="btn btn-ghost" type="button" data-action="copy">Copy details</button>
-          <button class="btn btn-ok" type="button" data-action="accept" ${app.status === 'accepted' ? 'disabled' : ''}>Accept + send email</button>
-          <button class="btn btn-danger" type="button" data-action="reject" ${app.status === 'rejected' ? 'disabled' : ''}>Reject</button>
-          <button class="btn btn-ghost" type="button" data-action="pending" ${app.status === 'pending' ? 'disabled' : ''}>Mark pending</button>
-          ${['accepted', 'rejected'].includes(app.status) ? `<button class="btn btn-ghost" type="button" data-action="resend">${resendLabel(app)}</button>` : ''}
-        </div>
-      </div>`;
-    el.drawerBackdrop.hidden = false;
-    el.drawer.classList.add('open');
-    el.drawer.setAttribute('aria-hidden', 'false');
-    el.drawerClose.focus();
-  }
-
-  function closeDrawer() {
-    drawerId = null;
-    el.drawer.classList.remove('open');
-    el.drawer.setAttribute('aria-hidden', 'true');
-    el.drawerBackdrop.hidden = true;
-  }
-  el.drawerClose?.addEventListener('click', closeDrawer);
-  el.drawerBackdrop?.addEventListener('click', closeDrawer);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawerId) closeDrawer(); });
-
-  document.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-action]');
-    if (!btn) return;
-    const card = btn.closest('.app-card') || (drawerId ? el.drawerBody : null);
-    const id = card?.dataset.id || (card === el.drawerBody ? drawerId : null);
-    if (!id) return;
-    const action = btn.dataset.action;
-    const app = apps.find(a => a.id === id);
-    if (!app) return;
-    if (action === 'details') { openDrawer(id); return; }
-    if (action === 'copy') { await copyText(formatDetails(app)); showToast('Details copied.'); return; }
-    if (['accept', 'reject', 'pending'].includes(action)) {
-      const status = action === 'accept' ? 'accepted' : action === 'reject' ? 'rejected' : 'pending';
-      await setStatus(id, status, btn);
-      return;
-    }
-    if (action === 'resend') {
-      btn.disabled = true;
-      try {
-        const type = app.status === 'rejected' ? 'rejection' : 'acceptance';
-        const data = await api('resendEmail', { id, type });
-        const idx = apps.findIndex(a => a.id === id);
-        if (idx !== -1) apps[idx] = data.application || apps[idx];
-        render();
-        if (drawerId === id) openDrawer(id);
-        const label = type === 'rejection' ? 'Rejection' : 'Acceptance';
-        showToast(`${label} email sent again.`);
-      } catch (err) { showToast(err.message || 'Could not resend email.'); }
-      finally { btn.disabled = false; }
+      if (button) { button.disabled = false; button.textContent = 'Update password'; }
     }
   });
 
-  /* Decorative scroll progress for the applications list. */
-  function updateScrollRail() {
-    const wrap = document.querySelector('.apps-rail-wrap');
-    if (!wrap || !el.scrollRail || !el.scrollThumb || el.dashboard.hidden) return;
-    const rect = wrap.getBoundingClientRect();
-    const visible = rect.height > window.innerHeight * 0.85 && rect.bottom > 0
-      && rect.top < window.innerHeight && el.appsList.childElementCount > 0;
-    el.scrollRail.classList.toggle('is-visible', visible);
-    if (!visible) return;
-    const span = Math.max(1, rect.height - window.innerHeight * 0.5);
-    const progress = Math.max(0, Math.min(1, (window.innerHeight * 0.5 - rect.top) / span));
-    const travel = Math.max(0, el.scrollRail.clientHeight - el.scrollThumb.offsetHeight);
-    el.scrollThumb.style.transform = `translateY(${(progress * travel).toFixed(1)}px)`;
+  function lock() {
+    clearPass();
+    clearInterval(state.autoTimer);
+    closeDrawer();
+    closeConfirm(false);
+    state.apps = [];
+    state.events = [];
+    state.ratings = [];
+    state.ratingSummary = { count: 0, average: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } };
+    state.ratingsLoaded = false;
+    state.lastSync = null;
+    state.eventModeDirty = false;
+    state.contentDirty = false;
+    if ($('dashboard')) $('dashboard').hidden = true;
+    if ($('login-panel')) $('login-panel').hidden = false;
+    if ($('admin-password')) $('admin-password').value = '';
+    setConnection(false, 'Disconnected');
+    $('login-error').textContent = '';
+    setTimeout(() => $('admin-password')?.focus(), 40);
   }
-  let railQueued = false;
-  function queueScrollRail() {
-    if (railQueued) return;
-    railQueued = true;
-    requestAnimationFrame(() => { railQueued = false; updateScrollRail(); });
-  }
-  window.addEventListener('scroll', queueScrollRail, { passive: true });
-  window.addEventListener('resize', queueScrollRail, { passive: true });
 
-  /* Pointer/touch depth on stat cards, application cards and drawer detail cards. */
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const tiltSelector = '.stat, .app-card, .detail-card';
-  let tiltCard = null;
-  function closestTilt(target) {
-    return target && target.closest ? target.closest(tiltSelector) : null;
-  }
-  function resetTilt(card) {
-    if (!card) return;
-    card.style.removeProperty('--tilt-x');
-    card.style.removeProperty('--tilt-y');
-    card.style.removeProperty('--tilt-scale');
-  }
-  document.addEventListener('pointermove', (event) => {
-    if (reduceMotion.matches) return;
-    const card = closestTilt(event.target);
-    if (card !== tiltCard) { resetTilt(tiltCard); tiltCard = card; }
-    if (!card) return;
-    const rect = card.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const nx = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    const ny = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
-    const max = event.pointerType === 'touch' ? 4 : 6;
-    card.style.setProperty('--tilt-y', `${((nx - 0.5) * max * 2).toFixed(2)}deg`);
-    card.style.setProperty('--tilt-x', `${((0.5 - ny) * max * 2).toFixed(2)}deg`);
-  }, { passive: true });
-  document.addEventListener('pointerdown', (event) => {
-    if (reduceMotion.matches) return;
-    const card = closestTilt(event.target);
-    if (card) card.style.setProperty('--tilt-scale', '0.994');
-  }, { passive: true });
-  const releaseTilt = (event) => {
-    const card = closestTilt(event.target) || tiltCard;
-    if (card) card.style.removeProperty('--tilt-scale');
-  };
-  document.addEventListener('pointerup', releaseTilt, { passive: true });
-  document.addEventListener('pointercancel', releaseTilt, { passive: true });
-  window.addEventListener('blur', () => { resetTilt(tiltCard); tiltCard = null; });
-  document.documentElement.addEventListener('pointerleave', () => { resetTilt(tiltCard); tiltCard = null; });
+  $('logout-btn')?.addEventListener('click', lock);
+  $('account-lock')?.addEventListener('click', lock);
 
-  /* Mission orb: lazy module import after load, CSS fallback otherwise. */
-  const orbStage = $('admin-orb-stage');
-  let orbTried = false;
-  function startAdminOrb() {
-    if (!orbStage || orbTried) return;
-    orbTried = true;
-    if (reduceMotion.matches || !window.WebGLRenderingContext) {
-      orbStage.classList.add('is-fallback');
+  async function login(password) {
+    setPass(password);
+    await loadEverything(true);
+    state.lastSync = new Date().toISOString();
+    if ($('login-panel')) $('login-panel').hidden = true;
+    if ($('dashboard')) $('dashboard').hidden = false;
+    if ($('login-error')) $('login-error').textContent = '';
+    setView('overview', { scroll: false });
+    renderOverview();
+  }
+
+  $('login-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const password = $('admin-password')?.value || '';
+    const errorNode = $('login-error');
+    const button = $('login-submit');
+    if (errorNode) errorNode.textContent = '';
+    if (!password) {
+      if (errorNode) errorNode.textContent = 'Please enter the admin password.';
       return;
     }
-    import('./admin-3d.js')
-      .then(module => module.initAdminOrb(orbStage))
-      .catch(() => orbStage.classList.add('is-fallback'));
-  }
-  if (document.readyState === 'complete') startAdminOrb();
-  else window.addEventListener('load', startAdminOrb, { once: true });
-
-  if (getPass()) {
-    login(getPass()).catch(() => {
+    if (button) { button.disabled = true; button.textContent = 'Opening…'; }
+    try {
+      await login(password);
+    } catch (err) {
       clearPass();
-      setConnection(false);
-      el.dashboard.hidden = true;
-      el.loginPanel.hidden = false;
-      el.logout.hidden = true;
+      setConnection(false, 'Not connected');
+      if (errorNode) {
+        errorNode.textContent = err.status === 401
+          ? 'Wrong password. Please try again.'
+          : (err.message || 'Could not open the dashboard. Check the backend connection.');
+      }
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'Open dashboard'; }
+    }
+  });
+
+  $('toggle-password')?.addEventListener('click', () => {
+    const input = $('admin-password');
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    $('toggle-password').textContent = show ? 'Hide' : 'Show';
+    $('toggle-password').setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  });
+
+  /* ============================================================
+     BOOT
+     ============================================================ */
+  chooseSavedPassword();
+  function chooseSavedPassword() {
+    const saved = getPass();
+    if (!saved) {
+      renderOverview();
+      return;
+    }
+    login(saved).catch(() => {
+      clearPass();
+      if ($('dashboard')) $('dashboard').hidden = true;
+      if ($('login-panel')) $('login-panel').hidden = false;
+      if ($('login-error')) {
+        $('login-error').textContent = 'Your saved session expired. Please sign in again.';
+      }
     });
   }
 })();

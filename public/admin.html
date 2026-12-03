@@ -3,177 +3,593 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#071A32">
-  <meta name="description" content="Private HEAVEN volunteer application control center.">
-  <title>HEAVEN — Admin Control Center</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#09182B">
+  <meta name="description" content="Private HEAVEN admin workspace for registrations, Event Mode, initiatives, community and visitor ratings.">
+  <title>HEAVEN — Admin</title>
   <link rel="icon" href="assets/logo.jpg" type="image/jpeg">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
-  <link rel="stylesheet" href="admin.css?v=20261201-story">
+  <link rel="stylesheet" href="admin.css?v=20261202-transformation">
 </head>
-<body>
-  <a class="skip-link" href="#main">Skip to dashboard</a>
-  <div class="admin-bg" aria-hidden="true"><i></i><i></i></div>
+<body class="admin-body">
+  <a class="skip-link" href="#admin-main">Skip to dashboard</a>
 
-  <header class="admin-header">
-    <a class="admin-brand" href="./" aria-label="HEAVEN home">
-      <img src="assets/logo.jpg" alt="HEAVEN logo">
-      <span><strong>HEAVEN</strong><small>Volunteer control room</small></span>
-    </a>
-    <div class="admin-header-actions">
-      <span class="connection" id="connection-status"><i></i><span>Disconnected</span><b class="connection-ring" id="connection-ring" aria-hidden="true"></b></span>
-      <a class="header-link" href="./">View site</a>
-      <button class="header-link" id="logout-btn" type="button" hidden>Lock</button>
+  <!-- ============================================================
+       LOGIN
+       ============================================================ -->
+  <section class="login-shell" id="login-panel">
+    <div class="login-atmosphere" aria-hidden="true">
+      <span class="login-orbit login-orbit-one"></span>
+      <span class="login-orbit login-orbit-two"></span>
     </div>
-  </header>
-
-  <main id="main" class="admin-main">
-    <section id="login-panel" class="login-shell">
-      <div class="login-card">
-        <div class="login-art">
-          <div class="login-emblem">
-            <div class="admin-orb-stage" id="admin-orb-stage" aria-hidden="true">
-              <span class="admin-orb-fallback"></span>
-            </div>
-            <img class="login-emblem-logo" src="assets/logo.jpg" alt="HEAVEN logo">
+    <div class="login-card">
+      <a class="login-brand" href="index.html">
+        <img src="assets/logo.jpg" alt="" width="800" height="800">
+        <span><strong>HEAVEN</strong><small>Admin workspace</small></span>
+      </a>
+      <h1>Welcome back.</h1>
+      <p class="login-lead">This dashboard is private. Enter the HEAVEN admin password to manage registrations, initiatives and the public story.</p>
+      <form id="login-form" novalidate>
+        <label class="admin-field">
+          <span>Admin password</span>
+          <div class="password-wrap">
+            <input type="password" id="admin-password" name="password" autocomplete="current-password" required placeholder="Enter your password">
+            <button type="button" id="toggle-password" class="password-toggle" aria-label="Show password">Show</button>
           </div>
-          <p>Kindness, organized.</p>
-          <span>Private volunteer operations</span>
+        </label>
+        <p class="admin-error" id="login-error" role="alert"></p>
+        <button class="admin-btn admin-btn-primary admin-btn-block" type="submit" id="login-submit">Open dashboard</button>
+      </form>
+      <div class="login-foot">
+        <span class="connection offline" id="login-connection"><i></i><span>Not connected</span></span>
+        <a href="index.html">← Back to the public site</a>
+      </div>
+    </div>
+    <p class="login-copy">Private workspace · HEAVEN Volunteer Community</p>
+  </section>
+
+  <!-- ============================================================
+       DASHBOARD
+       ============================================================ -->
+  <div class="admin-shell" id="dashboard" hidden>
+    <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+    <aside class="admin-sidebar" id="admin-sidebar" aria-label="Admin navigation">
+      <div class="sidebar-head">
+        <a class="sidebar-brand" href="index.html">
+          <img src="assets/logo.jpg" alt="" width="800" height="800">
+          <span><strong>HEAVEN</strong><small>Admin</small></span>
+        </a>
+        <button class="sidebar-close" id="sidebar-close" type="button" aria-label="Close navigation">×</button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <p class="sidebar-label">Workspace</p>
+        <button type="button" class="side-item is-active" data-view="overview"><span class="side-icon" aria-hidden="true">◈</span>Overview</button>
+        <button type="button" class="side-item" data-view="registrations"><span class="side-icon" aria-hidden="true">▤</span>Registrations<em id="side-registrations">0</em></button>
+        <button type="button" class="side-item" data-view="event-mode"><span class="side-icon" aria-hidden="true">✦</span>Event Mode<em class="side-dot" id="side-event-mode"></em></button>
+        <button type="button" class="side-item" data-view="events"><span class="side-icon" aria-hidden="true">◇</span>Events &amp; Initiatives</button>
+        <button type="button" class="side-item" data-view="community"><span class="side-icon" aria-hidden="true">♡</span>Community</button>
+
+        <p class="sidebar-label">Content</p>
+        <button type="button" class="side-item" data-view="content"><span class="side-icon" aria-hidden="true">✎</span>Website Content</button>
+        <button type="button" class="side-item" data-view="ratings"><span class="side-icon" aria-hidden="true">★</span>Visitor Ratings<em id="side-ratings">0</em></button>
+
+        <p class="sidebar-label">System</p>
+        <button type="button" class="side-item" data-view="settings"><span class="side-icon" aria-hidden="true">⚙</span>Settings</button>
+        <button type="button" class="side-item" data-view="account"><span class="side-icon" aria-hidden="true">◉</span>Admin Account</button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="sidebar-status">
+          <span class="connection offline" id="connection-status"><i></i><span>Disconnected</span></span>
+          <small id="sidebar-sync">Waiting for first sync…</small>
         </div>
-        <div class="login-body">
-          <p class="login-kicker">Secure access</p>
-          <h1>HEAVEN admin</h1>
-          <p class="login-desc">Enter the admin password to review volunteer applications, update decisions and send acceptance emails.</p>
-          <form id="login-form" class="login-form">
-            <label class="admin-field">
-              <span>Admin password</span>
-              <div class="password-wrap">
-                <input type="password" id="admin-password" autocomplete="current-password" required placeholder="Enter admin password">
-                <button type="button" id="toggle-password" aria-label="Show password">Show</button>
+        <button type="button" class="side-lock" id="logout-btn"><span aria-hidden="true">⏻</span>Lock dashboard</button>
+      </div>
+    </aside>
+
+    <div class="admin-main" id="admin-main">
+      <header class="admin-topbar">
+        <div class="topbar-left">
+          <button type="button" class="sidebar-open" id="sidebar-open" aria-label="Open navigation" aria-controls="admin-sidebar" aria-expanded="false">
+            <span></span><span></span><span></span>
+          </button>
+          <div>
+            <p class="topbar-kicker" id="topbar-kicker">Workspace</p>
+            <h1 id="topbar-title">Overview</h1>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="admin-btn admin-btn-quiet" id="refresh-btn"><span aria-hidden="true">↻</span> Refresh</button>
+          <button type="button" class="admin-btn admin-btn-quiet topbar-export" id="export-btn"><span aria-hidden="true">↓</span> Export</button>
+          <span class="topbar-divider" aria-hidden="true"></span>
+          <div class="admin-identity">
+            <span class="admin-avatar" aria-hidden="true">H</span>
+            <div><strong>HEAVEN Team</strong><small>Administrator</small></div>
+          </div>
+        </div>
+      </header>
+
+      <main class="admin-content" id="admin-content" tabindex="-1">
+
+        <!-- ============ OVERVIEW ============ -->
+        <section class="view is-active" id="view-overview" data-view-panel="overview" aria-labelledby="overview-title">
+          <div class="view-head">
+            <div>
+              <p class="view-kicker">A quiet overview</p>
+              <h2 id="overview-title">The community at a glance.</h2>
+              <p class="view-lead">Everything here is live from the HEAVEN database. No invented numbers, no sample rows.</p>
+            </div>
+            <span class="view-stamp" id="overview-stamp">Not synced yet</span>
+          </div>
+
+          <div class="kpi-grid" id="overview-stats" aria-live="polite"></div>
+
+          <div class="overview-grid">
+            <article class="panel trend-panel">
+              <div class="panel-head">
+                <div><h3>Registrations — last 14 days</h3><p>New volunteer applications per day.</p></div>
+                <span class="panel-tag">Live</span>
               </div>
-            </label>
-            <button type="submit" class="btn btn-primary btn-block">Unlock dashboard</button>
-            <p id="login-error" class="error" role="alert"></p>
-          </form>
-          <p class="login-footnote">Volunteer applications stay private. Nothing here is visible on the public site.</p>
-        </div>
-      </div>
-    </section>
+              <div class="trend-chart" id="trend-chart" role="img" aria-label="Registration trend for the last 14 days"></div>
+            </article>
 
-    <section id="dashboard" hidden>
-      <div class="dash-heading">
-        <div>
-          <p class="dash-kicker">Volunteer operations</p>
-          <h1>Application control center</h1>
-          <p id="last-updated" class="last-updated">Loading applications...</p>
-        </div>
-        <div class="dash-heading-actions">
-          <button id="refresh-btn" class="btn btn-ghost" type="button">↻ Refresh</button>
-          <button id="export-btn" class="btn btn-ghost" type="button">↓ Export CSV</button>
-        </div>
-      </div>
+            <article class="panel mode-panel" id="overview-mode-panel">
+              <div class="panel-head">
+                <div><h3>Event Mode</h3><p>Controls the optional initiative section in the application.</p></div>
+              </div>
+              <div class="mode-state" id="overview-event-mode"><span class="mode-badge">Loading…</span></div>
+              <p class="mode-copy" id="overview-event-copy"></p>
+              <button type="button" class="admin-btn admin-btn-quiet admin-btn-block" data-goto="event-mode">Open Event Mode</button>
+            </article>
+          </div>
 
-      <div class="stats" id="stats"></div>
+          <div class="overview-grid overview-grid-tight">
+            <article class="panel">
+              <div class="panel-head">
+                <div><h3>Recent registrations</h3><p>The newest five applications.</p></div>
+                <button type="button" class="panel-link" data-goto="registrations">View all</button>
+              </div>
+              <div class="mini-list" id="overview-recent"></div>
+            </article>
 
-      <div class="workspace">
-        <aside class="dash-sidebar" aria-label="Quick views">
-          <p class="side-label">Views</p>
-          <button class="side-item active" type="button" data-view="all"><span>◈</span>All applications<em id="side-all">0</em></button>
-          <button class="side-item" type="button" data-view="pending"><span>◷</span>Pending<em id="side-pending">0</em></button>
-          <button class="side-item" type="button" data-view="accepted"><span>✓</span>Accepted<em id="side-accepted">0</em></button>
-          <button class="side-item" type="button" data-view="rejected"><span>×</span>Rejected<em id="side-rejected">0</em></button>
-          <button class="side-item" type="button" data-view="followup"><span>!</span>Needs follow-up<em id="side-followup">0</em></button>
-          <button class="side-item" type="button" data-view="ratings"><span>★</span>Visitor ratings<em id="side-ratings">0</em></button>
-          <div class="side-divider"></div>
-          <p class="side-label">Tools</p>
-          <button class="side-item" type="button" id="sidebar-refresh"><span>↻</span>Sync now</button>
-          <button class="side-item" type="button" id="sidebar-export"><span>↓</span>Download CSV</button>
-          <div class="side-note"><strong>Secure session</strong><span>Password is kept only for this browser tab. Lock the dashboard when you finish.</span></div>
-        </aside>
+            <article class="panel">
+              <div class="panel-head">
+                <div><h3>Visitor ratings</h3><p>Anonymous feedback from the public site.</p></div>
+                <button type="button" class="panel-link" data-goto="ratings">See ratings</button>
+              </div>
+              <div class="mini-rating" id="overview-ratings">
+                <strong>—</strong>
+                <div><span class="mini-stars">☆☆☆☆☆</span><small>No ratings loaded yet</small></div>
+              </div>
+            </article>
+          </div>
 
-        <div class="dash-content">
-          <div class="panel toolbar-panel">
-            <label class="search-wrap" for="search-input">
+          <article class="panel">
+            <div class="panel-head">
+              <div><h3>Upcoming initiatives</h3><p>Published events appear on the public site automatically.</p></div>
+              <button type="button" class="panel-link" data-goto="events">Manage events</button>
+            </div>
+            <div class="mini-list" id="overview-events"></div>
+          </article>
+        </section>
+
+        <!-- ============ REGISTRATIONS ============ -->
+        <section class="view" id="view-registrations" data-view-panel="registrations" aria-labelledby="registrations-title" hidden>
+          <div class="view-head">
+            <div>
+              <p class="view-kicker">People</p>
+              <h2 id="registrations-title">Registrations</h2>
+              <p class="view-lead">Read every answer, add private notes, contact volunteers and decide with care.</p>
+            </div>
+            <span class="view-stamp" id="registrations-count">0 applications</span>
+          </div>
+
+          <div class="toolbar panel">
+            <label class="search-field">
+              <span class="sr-only">Search registrations</span>
               <span class="search-icon" aria-hidden="true">⌕</span>
-              <input id="search-input" type="search" placeholder="Search name, email, number, city..." autocomplete="off">
+              <input type="search" id="search-input" placeholder="Search name, email, phone, city, idea…">
             </label>
-            <div class="toolbar-controls">
-              <label class="admin-field compact">
-                <span>Status</span>
-                <select id="filter-status">
-                  <option value="all">All</option>
-                  <option value="pending">Pending</option>
-                  <option value="accepted">Accepted</option>
-                  <option value="rejected">Rejected</option>
-                </select>
+            <label class="admin-field compact">
+              <span class="sr-only">Filter by status</span>
+              <select id="filter-status">
+                <option value="all">All statuses</option>
+                <option value="pending">Pending</option>
+                <option value="accepted">Accepted</option>
+                <option value="rejected">Rejected</option>
+                <option value="followup">Needs follow-up</option>
+                <option value="initiative">Initiative interest</option>
+              </select>
+            </label>
+            <label class="admin-field compact">
+              <span class="sr-only">Sort</span>
+              <select id="sort-order">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="name">Name A–Z</option>
+                <option value="status">Status</option>
+              </select>
+            </label>
+            <label class="admin-field compact">
+              <span class="sr-only">Rows per page</span>
+              <select id="page-size">
+                <option value="10">10 per page</option>
+                <option value="25" selected>25 per page</option>
+                <option value="50">50 per page</option>
+                <option value="100">100 per page</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="list-status" id="registrations-status" role="status" aria-live="polite"></div>
+
+          <div class="table-head" aria-hidden="true">
+            <span>Volunteer</span><span>Contact</span><span>Roles &amp; availability</span><span>Status</span><span></span>
+          </div>
+
+          <div class="registration-list" id="registrations-list"></div>
+          <div class="empty-state" id="registrations-empty" hidden>
+            <span class="empty-icon" aria-hidden="true">✦</span>
+            <h3>No registrations match this view.</h3>
+            <p>Try clearing the search or choosing a different status. New applications appear here automatically.</p>
+            <button type="button" class="admin-btn admin-btn-quiet" id="clear-filters">Clear filters</button>
+          </div>
+
+          <nav class="pagination" id="pagination" aria-label="Registration pages">
+            <button type="button" class="admin-btn admin-btn-quiet" id="pagination-prev">← Previous</button>
+            <span class="pagination-label" id="pagination-label">Page 1 of 1</span>
+            <button type="button" class="admin-btn admin-btn-quiet" id="pagination-next">Next →</button>
+          </nav>
+        </section>
+
+        <!-- ============ EVENT MODE ============ -->
+        <section class="view" id="view-event-mode" data-view-panel="event-mode" aria-labelledby="event-mode-heading" hidden>
+          <div class="view-head">
+            <div>
+              <p class="view-kicker">Backend-controlled</p>
+              <h2 id="event-mode-heading">Event Mode</h2>
+              <p class="view-lead">Turn the optional initiative section on or off for every visitor. Existing answers are always kept.</p>
+            </div>
+            <span class="mode-badge is-off" id="event-mode-state">Off</span>
+          </div>
+
+          <div class="panel mode-hero">
+            <div class="mode-hero-copy">
+              <h3>Enable Event Participation</h3>
+              <p>When this is on, the final registration step shows your current initiative. When it is off, the public application stays exactly as it is and no visitor is asked about events.</p>
+              <p class="mode-warning"><span aria-hidden="true">ⓘ</span> Switching this off never deletes registrations, initiative answers or event records. Historical responses remain in the database and admin views.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="event-mode-toggle" role="switch" aria-describedby="event-mode-state">
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+              <span class="switch-label" id="event-mode-toggle-label">Event participation off</span>
+            </label>
+          </div>
+
+          <form class="panel form-panel" id="event-mode-form" novalidate>
+            <div class="panel-head">
+              <div><h3>Public initiative copy</h3><p>This is what visitors read at the end of the application.</p></div>
+              <span class="panel-tag" id="event-mode-updated">Not saved yet</span>
+            </div>
+            <div class="form-grid">
+              <label class="admin-field full">
+                <span>Title</span>
+                <input type="text" id="event-mode-title" maxlength="140" placeholder="e.g. Hospital Companion Initiative">
               </label>
-              <label class="admin-field compact">
-                <span>Sort</span>
-                <select id="sort-order">
-                  <option value="newest">Newest first</option>
-                  <option value="oldest">Oldest first</option>
-                  <option value="name">Name A–Z</option>
-                </select>
+              <label class="admin-field full">
+                <span>Short description</span>
+                <textarea id="event-mode-description" rows="3" maxlength="1200" placeholder="What the initiative is, in one or two calm sentences."></textarea>
               </label>
-              <label class="toggle" title="Refresh the list every 60 seconds">
-                <input type="checkbox" id="auto-refresh">
-                <span class="toggle-track" aria-hidden="true"></span>
-                Auto refresh
+              <label class="admin-field full">
+                <span>Introduction shown in the application</span>
+                <textarea id="event-mode-intro" rows="3" maxlength="800" placeholder="A warmer note explaining why this invitation exists."></textarea>
+              </label>
+              <label class="admin-field full">
+                <span>Linked initiative (optional)</span>
+                <select id="event-mode-initiative"><option value="">No linked event</option></select>
+                <small>Link this invitation to one of your events so responses can be grouped.</small>
               </label>
             </div>
+            <p class="admin-error" id="event-mode-error" role="alert"></p>
+            <div class="form-actions">
+              <button type="submit" class="admin-btn admin-btn-primary" id="event-mode-save">Save Event Mode</button>
+              <span class="form-note" id="event-mode-note">Changes take effect on the public site immediately after saving.</span>
+            </div>
+          </form>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div><h3>Interested volunteers</h3><p>Only registrations where the visitor explicitly said yes to the initiative.</p></div>
+              <span class="view-stamp" id="interested-count">0</span>
+            </div>
+            <div class="interested-list" id="interested-list"></div>
+            <div class="empty-state compact" id="interested-empty" hidden>
+              <h3>No initiative responses yet.</h3>
+              <p>When Event Mode is on and a volunteer says yes, they will appear here with their availability and note.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ EVENTS ============ -->
+        <section class="view" id="view-events" data-view-panel="events" aria-labelledby="events-heading" hidden>
+          <div class="view-head">
+            <div>
+              <p class="view-kicker">Public story</p>
+              <h2 id="events-heading">Events &amp; Initiatives</h2>
+              <p class="view-lead">Create an initiative, publish it to the site, or keep it as a private draft. Deleting an event never touches a registration.</p>
+            </div>
+            <button type="button" class="admin-btn admin-btn-primary" id="event-new">+ New initiative</button>
           </div>
 
-          <div class="bulk-bar" id="bulk-bar" hidden>
-            <span><strong id="selected-count">0</strong> selected</span>
-            <button type="button" class="btn btn-mini btn-ok" data-bulk="accepted">Accept selected</button>
-            <button type="button" class="btn btn-mini btn-danger" data-bulk="rejected">Reject selected</button>
-            <button type="button" class="btn btn-mini btn-ghost" id="clear-selection">Clear</button>
+          <form class="panel form-panel event-form" id="event-form" hidden novalidate>
+            <div class="panel-head">
+              <div><h3 id="event-form-heading">New initiative</h3><p>Give the public something clear and honest to read.</p></div>
+              <button type="button" class="panel-link" id="event-cancel">Cancel</button>
+            </div>
+            <input type="hidden" id="event-id">
+            <div class="form-grid">
+              <label class="admin-field">
+                <span>Title <i>*</i></span>
+                <input type="text" id="event-title" maxlength="140" required placeholder="Initiative name">
+              </label>
+              <label class="admin-field">
+                <span>Status</span>
+                <select id="event-status">
+                  <option value="draft">Draft — hidden</option>
+                  <option value="published">Published — visible</option>
+                  <option value="archived">Archived — hidden</option>
+                </select>
+              </label>
+              <label class="admin-field">
+                <span>Date or period</span>
+                <input type="text" id="event-date" maxlength="80" placeholder="e.g. 14 March 2027, or Ongoing">
+              </label>
+              <label class="admin-field">
+                <span>Location</span>
+                <input type="text" id="event-location" maxlength="160" placeholder="Where it happens">
+              </label>
+              <label class="admin-field full">
+                <span>Description</span>
+                <textarea id="event-description" rows="4" maxlength="1600" placeholder="What happens, who it is for, and how to take part."></textarea>
+              </label>
+              <label class="admin-field full">
+                <span>Image URL <em>optional</em></span>
+                <input type="url" id="event-image" maxlength="500" placeholder="https://…">
+                <small>Only use an image you have permission to publish. Leave blank to use the HEAVEN emblem.</small>
+              </label>
+            </div>
+            <p class="admin-error" id="event-error" role="alert"></p>
+            <div class="form-actions">
+              <button type="submit" class="admin-btn admin-btn-primary" id="event-save">Save initiative</button>
+              <span class="form-note">Published initiatives appear in the Events section immediately.</span>
+            </div>
+          </form>
+
+          <div class="events-admin-grid" id="events-list"></div>
+          <div class="empty-state" id="events-empty" hidden>
+            <span class="empty-icon" aria-hidden="true">◇</span>
+            <h3>No initiatives yet.</h3>
+            <p>Create the first one and choose whether it is a draft or ready to publish.</p>
+            <button type="button" class="admin-btn admin-btn-primary" id="event-new-empty">+ Create an initiative</button>
+          </div>
+        </section>
+
+        <!-- ============ COMMUNITY ============ -->
+        <section class="view" id="view-community" data-view-panel="community" aria-labelledby="community-heading" hidden>
+          <div class="view-head">
+            <div>
+              <p class="view-kicker">People</p>
+              <h2 id="community-heading">Community Management</h2>
+              <p class="view-lead">A directory built from real registrations — accepted volunteers, waiting applicants and the roles they chose.</p>
+            </div>
+            <span class="view-stamp" id="community-count">0 volunteers</span>
           </div>
 
-          <div id="apps-empty" class="panel empty" hidden>No applications match this view yet.</div>
-          <div class="apps-rail-wrap">
-            <div class="apps-scroll-rail" id="apps-scroll-rail" aria-hidden="true"><i id="apps-scroll-thumb"></i></div>
-            <div id="apps-list" class="apps-list"></div>
+          <div class="kpi-grid kpi-grid-small" id="community-stats"></div>
+
+          <div class="toolbar panel">
+            <label class="search-field">
+              <span class="sr-only">Search the community</span>
+              <span class="search-icon" aria-hidden="true">⌕</span>
+              <input type="search" id="community-search" placeholder="Search volunteers…">
+            </label>
+            <label class="admin-field compact">
+              <span class="sr-only">Filter by role</span>
+              <select id="community-role"><option value="all">All roles</option></select>
+            </label>
+            <label class="admin-field compact">
+              <span class="sr-only">Filter by status</span>
+              <select id="community-status">
+                <option value="all">All statuses</option>
+                <option value="accepted">Accepted</option>
+                <option value="pending">Pending</option>
+                <option value="rejected">Not this time</option>
+              </select>
+            </label>
           </div>
 
-          <section class="panel ratings-panel" id="ratings-panel" aria-labelledby="ratings-title" hidden>
-            <div class="ratings-head">
-              <div class="ratings-intro">
-                <p class="ratings-kicker">Visitor feedback</p>
-                <h2 id="ratings-title">How the site feels</h2>
-                <p class="ratings-sub" id="ratings-sub">Ratings sent from the public site. Anonymous — no names or emails are stored.</p>
-              </div>
-              <div class="ratings-score" id="ratings-score" aria-live="polite">
-                <strong id="ratings-average">–</strong>
-                <span class="ratings-score-stars" id="ratings-stars" aria-hidden="true"></span>
-                <small id="ratings-count">No ratings yet</small>
-              </div>
+          <div class="community-grid" id="community-list"></div>
+          <div class="empty-state" id="community-empty" hidden>
+            <span class="empty-icon" aria-hidden="true">♡</span>
+            <h3>No volunteers match this view.</h3>
+            <p>Clear the filters to see everyone who has applied.</p>
+          </div>
+        </section>
+
+        <!-- ============ CONTENT ============ -->
+        <section class="view" id="view-content" data-view-panel="content" aria-labelledby="content-heading" hidden>
+          <div class="view-head">
+            <div>
+              <p class="view-kicker">Public voice</p>
+              <h2 id="content-heading">Website Content</h2>
+              <p class="view-lead">Edit the main public headlines and short paragraphs. Leave a field empty to keep the built-in copy.</p>
+            </div>
+            <span class="view-stamp" id="content-stamp">Built-in copy</span>
+          </div>
+
+          <form class="panel form-panel" id="content-form" novalidate>
+            <div class="form-grid" id="content-fields"></div>
+            <p class="admin-error" id="content-error" role="alert"></p>
+            <div class="form-actions">
+              <button type="submit" class="admin-btn admin-btn-primary" id="content-save">Save public copy</button>
+              <span class="form-note" id="content-note">Copy updates on the site the next time a visitor loads the page.</span>
+            </div>
+          </form>
+        </section>
+
+        <!-- ============ RATINGS ============ -->
+        <section class="view" id="view-ratings" data-view-panel="ratings" aria-labelledby="ratings-heading" hidden>
+          <div class="view-head">
+            <div>
+              <p class="view-kicker">Anonymous</p>
+              <h2 id="ratings-heading">Visitor Ratings</h2>
+              <p class="view-lead">Stars and optional ideas from the public site. No names, no emails, no public posting.</p>
+            </div>
+            <button type="button" class="admin-btn admin-btn-quiet" id="ratings-export">↓ Export ratings</button>
+          </div>
+
+          <div class="ratings-summary panel">
+            <div class="ratings-score">
+              <strong id="ratings-average">—</strong>
+              <span class="rating-stars" id="ratings-stars" aria-hidden="true">☆☆☆☆☆</span>
+              <small id="ratings-count">No ratings yet</small>
             </div>
             <div class="ratings-bars" id="ratings-bars"></div>
-            <div class="ratings-list" id="ratings-list"></div>
-            <p class="ratings-empty empty" id="ratings-empty" hidden>No ratings yet. When a visitor rates the site, their stars and note will appear here.</p>
-            <p class="ratings-foot">Stars and the optional idea are saved in the <strong>Ratings</strong> tab of the Google Sheet. Nothing is sent to WhatsApp.</p>
-          </section>
-        </div>
-      </div>
-    </section>
-  </main>
+          </div>
 
-  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
-  <aside class="detail-drawer" id="detail-drawer" aria-hidden="true" aria-label="Application details">
-    <div class="drawer-head">
-      <div><p>Application details</p><h2 id="drawer-title">Volunteer</h2></div>
-      <button type="button" id="drawer-close" aria-label="Close details">×</button>
+          <div class="list-status" id="ratings-status" role="status" aria-live="polite"></div>
+          <div class="ratings-list" id="ratings-list"></div>
+          <div class="empty-state" id="ratings-empty" hidden>
+            <span class="empty-icon" aria-hidden="true">★</span>
+            <h3>No ratings yet.</h3>
+            <p>The prompt appears after a visitor has spent 13 seconds on the public site.</p>
+          </div>
+        </section>
+
+        <!-- ============ SETTINGS ============ -->
+        <section class="view" id="view-settings" data-view-panel="settings" aria-labelledby="settings-heading" hidden>
+          <div class="view-head">
+            <div>
+              <p class="view-kicker">System</p>
+              <h2 id="settings-heading">Settings</h2>
+              <p class="view-lead">Connection, data freshness and exports. Nothing here changes public content.</p>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <article class="panel">
+              <div class="panel-head"><div><h3>Connection</h3><p>Where this dashboard reads and writes data.</p></div></div>
+              <dl class="settings-list">
+                <div><dt>Backend</dt><dd id="settings-backend">—</dd></div>
+                <div><dt>Status</dt><dd><span class="connection offline" id="settings-connection"><i></i><span>Disconnected</span></span></dd></div>
+                <div><dt>Admin email</dt><dd id="settings-admin-email">—</dd></div>
+                <div><dt>WhatsApp number</dt><dd id="settings-whatsapp">—</dd></div>
+                <div><dt>Email delivery</dt><dd id="settings-email">—</dd></div>
+              </dl>
+            </article>
+
+            <article class="panel">
+              <div class="panel-head"><div><h3>Freshness</h3><p>How often the dashboard checks for new data.</p></div></div>
+              <label class="check-line">
+                <input type="checkbox" id="auto-refresh">
+                <span>Auto refresh every 60 seconds while this tab is open</span>
+              </label>
+              <div class="settings-actions">
+                <button type="button" class="admin-btn admin-btn-quiet" id="settings-refresh">Refresh everything now</button>
+                <button type="button" class="admin-btn admin-btn-quiet" id="settings-export">Export all applications</button>
+                <button type="button" class="admin-btn admin-btn-quiet" id="settings-export-ratings">Export all ratings</button>
+              </div>
+              <p class="form-note" id="settings-sync">No sync yet.</p>
+            </article>
+          </div>
+
+          <article class="panel">
+            <div class="panel-head"><div><h3>Data safety</h3><p>Rules the dashboard follows.</p></div></div>
+            <ul class="safety-list">
+              <li><span aria-hidden="true">✓</span>Disabling Event Mode never deletes registrations or initiative answers.</li>
+              <li><span aria-hidden="true">✓</span>Deleting an event removes only the event row, never an application.</li>
+              <li><span aria-hidden="true">✓</span>Admin notes are private and visible only in this workspace.</li>
+              <li><span aria-hidden="true">✓</span>Every privileged action requires the admin password.</li>
+            </ul>
+          </article>
+        </section>
+
+        <!-- ============ ACCOUNT ============ -->
+        <section class="view" id="view-account" data-view-panel="account" aria-labelledby="account-heading" hidden>
+          <div class="view-head">
+            <div>
+              <p class="view-kicker">Private</p>
+              <h2 id="account-heading">Admin Account</h2>
+              <p class="view-lead">Manage this session and, when your backend supports it, rotate the shared admin password.</p>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <article class="panel">
+              <div class="panel-head"><div><h3>Current session</h3><p>Your password is held only in this browser tab.</p></div></div>
+              <dl class="settings-list">
+                <div><dt>Signed in as</dt><dd>HEAVEN Team</dd></div>
+                <div><dt>Storage</dt><dd>Session only — closing the tab locks the dashboard</dd></div>
+                <div><dt>Last activity</dt><dd id="account-activity">—</dd></div>
+                <div><dt>Backend</dt><dd id="account-backend">—</dd></div>
+              </dl>
+              <button type="button" class="admin-btn admin-btn-danger" id="account-lock">Lock dashboard now</button>
+            </article>
+
+            <article class="panel">
+              <div class="panel-head"><div><h3>Change admin password</h3><p>Use at least 8 characters. Other open sessions will need the new password.</p></div></div>
+              <form id="password-form" novalidate>
+                <label class="admin-field"><span>Current password</span><input type="password" id="password-current" autocomplete="current-password" required></label>
+                <label class="admin-field"><span>New password</span><input type="password" id="password-new" autocomplete="new-password" minlength="8" required></label>
+                <label class="admin-field"><span>Confirm new password</span><input type="password" id="password-confirm" autocomplete="new-password" minlength="8" required></label>
+                <p class="admin-error" id="password-error" role="alert"></p>
+                <p class="form-note" id="password-note">The local backend stores a scrypt hash. The live Apps Script stores the password in Script Properties.</p>
+                <button type="submit" class="admin-btn admin-btn-primary" id="password-save">Update password</button>
+              </form>
+            </article>
+          </div>
+        </section>
+
+      </main>
     </div>
+  </div>
+
+  <!-- ============================================================
+       DETAIL DRAWER
+       ============================================================ -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="detail-drawer" id="detail-drawer" aria-hidden="true" aria-labelledby="drawer-title" role="dialog" aria-modal="true">
+    <header class="drawer-head">
+      <div>
+        <p class="drawer-kicker">Registration</p>
+        <h2 id="drawer-title">Volunteer</h2>
+      </div>
+      <button type="button" class="drawer-close" id="drawer-close" aria-label="Close details">×</button>
+    </header>
     <div class="drawer-body" id="drawer-body"></div>
   </aside>
 
-  <a class="support-fab" href="https://wa.me/201223572301?text=Hello%20HEAVEN%20support%2C%20I%20need%20help%20with%20the%20admin%20dashboard." target="_blank" rel="noopener" aria-label="Chat with HEAVEN support on WhatsApp">
-    <span class="support-fab-icon" aria-hidden="true">💬</span>
-    <span class="support-fab-label">Support</span>
-  </a>
+  <!-- ============================================================
+       CONFIRM DIALOG
+       ============================================================ -->
+  <div class="confirm-layer" id="confirm-layer" hidden>
+    <div class="confirm-backdrop" data-confirm-cancel></div>
+    <div class="confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-copy" tabindex="-1">
+      <h2 id="confirm-title">Please confirm</h2>
+      <p id="confirm-copy"></p>
+      <div class="confirm-actions">
+        <button type="button" class="admin-btn admin-btn-quiet" id="confirm-cancel">Cancel</button>
+        <button type="button" class="admin-btn admin-btn-danger" id="confirm-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="admin-toast" id="toast" role="status" aria-live="polite" aria-hidden="true"></div>
+
   <script src="config.js"></script>
-  <script src="admin.js?v=20261201-story"></script>
+  <script src="admin.js?v=20261202-transformation"></script>
 </body>
 </html>
+

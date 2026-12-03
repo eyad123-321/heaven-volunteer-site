@@ -52,12 +52,100 @@ const EXTRA_COLUMNS = {
   contactPreference: 'TEXT NOT NULL DEFAULT \'\'',
   consent: 'TEXT NOT NULL DEFAULT \'\'',
   rejectionEmailSentAt: 'TEXT',
-  rejectionEmailError: 'TEXT'
+  rejectionEmailError: 'TEXT',
+  eventParticipationEnabled: 'TEXT NOT NULL DEFAULT \'\'',
+  eventParticipationChoice: 'TEXT NOT NULL DEFAULT \'\'',
+  eventId: 'TEXT NOT NULL DEFAULT \'\'',
+  eventInterest: 'TEXT NOT NULL DEFAULT \'\'',
+  eventAvailability: 'TEXT NOT NULL DEFAULT \'\'',
+  eventResponseDetails: 'TEXT NOT NULL DEFAULT \'\'',
+  adminNotes: 'TEXT NOT NULL DEFAULT \'\''
 };
 const existingColumns = new Set(db.prepare('PRAGMA table_info(applications)').all().map(r => r.name));
 Object.entries(EXTRA_COLUMNS).forEach(([column, definition]) => {
   if (!existingColumns.has(column)) db.exec(`ALTER TABLE applications ADD COLUMN ${column} ${definition}`);
 });
+
+// Settings, events and ratings keep their own tables. No application row is ever rewritten by them.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL DEFAULT '',
+    updatedAt TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS events (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    location TEXT NOT NULL DEFAULT '',
+    date TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'draft',
+    imageUrl TEXT NOT NULL DEFAULT '',
+    createdAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS ratings (
+    id TEXT PRIMARY KEY,
+    clientId TEXT NOT NULL DEFAULT '',
+    rating INTEGER NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    page TEXT NOT NULL DEFAULT '',
+    createdAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_ratings_clientId ON ratings(clientId) WHERE clientId <> '';
+`);
+
+const DEFAULT_EVENT_MODE = {
+  enabled: false,
+  title: 'Hospital Companion Initiative',
+  description: 'Spend time with patients, offer companionship and help create positive moments during approved hospital visits.',
+  intro: 'Beyond growing together, we believe in helping others have a better life. Join us in creating meaningful moments for people who need support.',
+  initiativeId: ''
+};
+
+const CONTENT_KEYS = [
+  'heroTitle', 'heroLead', 'philosophyTitle', 'philosophyLead',
+  'opportunitiesTitle', 'opportunitiesLead', 'impactTitle', 'impactLead',
+  'joinTitle', 'joinLead', 'contactEmail'
+];
+
+function getSetting(key, fallback) {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+  if (!row) return fallback;
+  try {
+    const parsed = JSON.parse(row.value);
+    return parsed == null ? fallback : parsed;
+  } catch (_) {
+    return row.value;
+  }
+}
+
+function setSetting(key, value) {
+  const serialized = typeof value === 'object' ? JSON.stringify(value) : String(value == null ? '' : value);
+  db.prepare(`INSERT INTO settings (key, value, updatedAt) VALUES (?, ?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updatedAt = excluded.updatedAt`)
+    .run(key, serialized, new Date().toISOString());
+}
+
+function getEventMode() {
+  return { ...DEFAULT_EVENT_MODE, ...(getSetting('eventMode', {}) || {}) };
+}
+
+function getContent() {
+  const stored = getSetting('content', {}) || {};
+  const content = {};
+  CONTENT_KEYS.forEach(key => { content[key] = stored[key] ? String(stored[key]) : ''; });
+  return content;
+}
+
+// Seed defaults once; existing values are always respected.
+if (!db.prepare('SELECT 1 FROM settings WHERE key = ?').get('eventMode')) {
+  setSetting('eventMode', { ...DEFAULT_EVENT_MODE, updatedAt: new Date().toISOString() });
+}
+if (!db.prepare('SELECT 1 FROM settings WHERE key = ?').get('content')) {
+  setSetting('content', getContent());
+}
 
 function rowToApp(row) {
   if (!row) return null;
@@ -72,7 +160,7 @@ function migrateLegacyJson() {
   if (!src) return;
   console.log('Migrating legacy applications from', src);
   try {
-    const raw = fs.readFileSync(src, 'utf8');
+    const raw = fs.readFileSync(src, 'utf8').replace(/^\uFEFF/, '');
     const arr = JSON.parse(raw);
     if (!Array.isArray(arr) || arr.length === 0) return;
     const insert = db.prepare(`INSERT OR IGNORE INTO applications
@@ -172,11 +260,49 @@ function validatePayload(body) {
   };
 }
 
+function verifyAdminPassword(pass) {
+  const override = getSetting('adminPasswordHash', '');
+  if (override && typeof override === 'string' && override.includes(':')) {
+    const [salt, expected] = override.split(':');
+    const actual = crypto.scryptSync(String(pass || ''), salt, 32).toString('hex');
+    return actual.length === expected.length && crypto.timingSafeEqual(Buffer.from(actual), Buffer.from(expected));
+  }
+  if (!ADMIN_PASSWORD) return true;
+  return String(pass || '') === ADMIN_PASSWORD;
+}
+
 function auth(req, res, next) {
   const pass = req.header('x-admin-password') || '';
-  if (!ADMIN_PASSWORD) return next();
-  if (pass !== ADMIN_PASSWORD) return res.status(401).json({ error: 'Unauthorized' });
+  if (!verifyAdminPassword(pass)) return res.status(401).json({ error: 'Unauthorized' });
   next();
+}
+
+function publicEvent(event) {
+  return {
+    id: event.id,
+    title: event.title,
+    description: event.description,
+    location: event.location,
+    date: event.date,
+    imageUrl: event.imageUrl
+  };
+}
+
+function eventFields(body) {
+  const mode = getEventMode();
+  const choice = clean(body.eventParticipationChoice).toLowerCase();
+  const enabled = mode.enabled && (choice === 'yes' || choice === 'no');
+  if (!enabled) {
+    return { eventParticipationEnabled: 'no', eventParticipationChoice: '', eventId: '', eventInterest: '', eventAvailability: '', eventResponseDetails: '' };
+  }
+  return {
+    eventParticipationEnabled: 'yes',
+    eventParticipationChoice: choice,
+    eventId: clean(mode.initiativeId || body.eventId).slice(0, 80),
+    eventInterest: choice === 'yes' ? clean(body.eventInterest).slice(0, 160) : '',
+    eventAvailability: choice === 'yes' ? clean(body.eventAvailability).slice(0, 80) : '',
+    eventResponseDetails: choice === 'yes' ? clean(body.eventResponseDetails).slice(0, 1000) : ''
+  };
 }
 
 function extraFromMore_(app) {
@@ -358,6 +484,8 @@ app.post('/api/applications', rateLimitSubmit, (req, res) => {
   const appEntry = {
     id: crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex'),
     ...v.data,
+    ...eventFields(req.body),
+    adminNotes: '',
     status: 'pending', // pending | accepted | rejected
     submittedAt: now,
     updatedAt: now,
@@ -370,8 +498,8 @@ app.post('/api/applications', rateLimitSubmit, (req, res) => {
   };
 
   db.prepare(`INSERT INTO applications
-    (id,name,number,age,email,experience,experienceDetails,more,city,availability,hearAbout,skills,contactPreference,consent,status,submittedAt,updatedAt,acceptedAt,rejectedAt,acceptanceEmailSentAt,acceptanceEmailError)
-    VALUES (@id,@name,@number,@age,@email,@experience,@experienceDetails,@more,@city,@availability,@hearAbout,@skills,@contactPreference,@consent,@status,@submittedAt,@updatedAt,@acceptedAt,@rejectedAt,@acceptanceEmailSentAt,@acceptanceEmailError)`
+    (id,name,number,age,email,experience,experienceDetails,more,city,availability,hearAbout,skills,contactPreference,consent,status,submittedAt,updatedAt,acceptedAt,rejectedAt,acceptanceEmailSentAt,acceptanceEmailError,rejectionEmailSentAt,rejectionEmailError,eventParticipationEnabled,eventParticipationChoice,eventId,eventInterest,eventAvailability,eventResponseDetails,adminNotes)
+    VALUES (@id,@name,@number,@age,@email,@experience,@experienceDetails,@more,@city,@availability,@hearAbout,@skills,@contactPreference,@consent,@status,@submittedAt,@updatedAt,@acceptedAt,@rejectedAt,@acceptanceEmailSentAt,@acceptanceEmailError,@rejectionEmailSentAt,@rejectionEmailError,@eventParticipationEnabled,@eventParticipationChoice,@eventId,@eventInterest,@eventAvailability,@eventResponseDetails,@adminNotes)`
   ).run(appEntry);
 
   const waLink = waLinkForApp(appEntry);
@@ -442,7 +570,17 @@ app.post('/api/admin/applications/:id/status', auth, async (req, res) => {
     status=@status, updatedAt=@updatedAt, acceptedAt=@acceptedAt, rejectedAt=@rejectedAt,
     acceptanceEmailSentAt=@acceptanceEmailSentAt, acceptanceEmailError=@acceptanceEmailError,
     rejectionEmailSentAt=@rejectionEmailSentAt, rejectionEmailError=@rejectionEmailError
-    WHERE id=@id`).run(appEntry);
+    WHERE id=@id`).run({
+    id: appEntry.id,
+    status: appEntry.status,
+    updatedAt: appEntry.updatedAt,
+    acceptedAt: appEntry.acceptedAt,
+    rejectedAt: appEntry.rejectedAt,
+    acceptanceEmailSentAt: appEntry.acceptanceEmailSentAt,
+    acceptanceEmailError: appEntry.acceptanceEmailError,
+    rejectionEmailSentAt: appEntry.rejectionEmailSentAt,
+    rejectionEmailError: appEntry.rejectionEmailError
+  });
 
   res.json({ ok: true, application: { ...appEntry, whatsappLink: waLinkForApp(appEntry) }, emailSent, emailError, emailType });
 });
@@ -462,18 +600,165 @@ app.post('/api/admin/applications/:id/resend-email', auth, async (req, res) => {
     appEntry[sentAtKey] = new Date().toISOString();
     appEntry[errorKey] = null;
     appEntry.updatedAt = new Date().toISOString();
-    db.prepare(`UPDATE applications SET ${sentAtKey}=@${sentAtKey}, ${errorKey}=@${errorKey}, updatedAt=@updatedAt WHERE id=@id`).run(appEntry);
+    const params = { id: appEntry.id, updatedAt: appEntry.updatedAt };
+    params[sentAtKey] = appEntry[sentAtKey];
+    params[errorKey] = appEntry[errorKey];
+    db.prepare(`UPDATE applications SET ${sentAtKey}=@${sentAtKey}, ${errorKey}=@${errorKey}, updatedAt=@updatedAt WHERE id=@id`).run(params);
     res.json({ ok: true, emailType, application: { ...appEntry, whatsappLink: waLinkForApp(appEntry) } });
   } catch (err) {
     appEntry[errorKey] = err.message || String(err);
     appEntry.updatedAt = new Date().toISOString();
-    db.prepare(`UPDATE applications SET ${errorKey}=@${errorKey}, updatedAt=@updatedAt WHERE id=@id`).run(appEntry);
+    const params = { id: appEntry.id, updatedAt: appEntry.updatedAt };
+    params[errorKey] = appEntry[errorKey];
+    db.prepare(`UPDATE applications SET ${errorKey}=@${errorKey}, updatedAt=@updatedAt WHERE id=@id`).run(params);
     res.status(500).json({ error: appEntry[errorKey] });
   }
 });
 
 app.get('/api/admin/config', auth, (req, res) => {
   res.json({ ok: true, adminEmail: ADMIN_EMAIL, whatsappNumber: ADMIN_WHATSAPP_NUMBER, gmailConfigured: !!(GMAIL_USER && GMAIL_APP_PASSWORD), siteUrl: SITE_URL });
+});
+
+// Public configuration: Event Mode, published initiatives and editable copy.
+app.get('/api/public-config', (_req, res) => {
+  const events = db.prepare("SELECT * FROM events WHERE status = 'published' ORDER BY createdAt DESC").all().map(publicEvent);
+  const mode = getEventMode();
+  res.json({
+    ok: true,
+    eventMode: {
+      enabled: !!mode.enabled,
+      title: mode.title || '',
+      description: mode.description || '',
+      intro: mode.intro || '',
+      initiativeId: mode.initiativeId || '',
+      updatedAt: mode.updatedAt || ''
+    },
+    events,
+    content: getContent(),
+    contact: { whatsappNumber: ADMIN_WHATSAPP_NUMBER }
+  });
+});
+
+app.post('/api/ratings', (req, res) => {
+  const rating = Number(req.body.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ error: 'Rating must be a whole number from 1 to 5.' });
+  }
+  const note = clean(req.body.note).slice(0, 280);
+  const page = /^https?:\/\//i.test(clean(req.body.page)) ? clean(req.body.page).slice(0, 300) : '';
+  const clientId = clean(req.body.clientId).slice(0, 80) || crypto.randomUUID();
+  const now = new Date().toISOString();
+  const existing = clientId ? db.prepare('SELECT id FROM ratings WHERE clientId = ?').get(clientId) : null;
+  if (existing) {
+    db.prepare('UPDATE ratings SET rating = ?, note = ?, page = ?, updatedAt = ? WHERE id = ?').run(rating, note, page, now, existing.id);
+    return res.json({ ok: true, updated: true });
+  }
+  db.prepare('INSERT INTO ratings (id, clientId, rating, note, page, createdAt, updatedAt) VALUES (?,?,?,?,?,?,?)')
+    .run(crypto.randomUUID(), clientId, rating, note, page, now, now);
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/ratings', auth, (_req, res) => {
+  const ratings = db.prepare('SELECT * FROM ratings ORDER BY createdAt DESC LIMIT 200').all();
+  const count = ratings.length;
+  const total = ratings.reduce((sum, r) => sum + Number(r.rating || 0), 0);
+  const breakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  ratings.forEach(r => { if (breakdown[r.rating] != null) breakdown[r.rating] += 1; });
+  res.json({ ok: true, ratings, summary: { count, average: count ? Math.round((total / count) * 10) / 10 : 0, breakdown } });
+});
+
+app.get('/api/admin/event-mode', auth, (_req, res) => {
+  res.json({ ok: true, eventMode: getEventMode() });
+});
+
+app.post('/api/admin/event-mode', auth, (req, res) => {
+  const current = getEventMode();
+  const raw = req.body.enabled;
+  const enabled = raw === true || String(raw) === 'true' || String(raw) === 'yes'
+    ? true
+    : (raw === false || String(raw) === 'false' || String(raw) === 'no' ? false : !!current.enabled);
+  const next = {
+    enabled,
+    title: req.body.title != null ? clean(req.body.title).slice(0, 140) : current.title,
+    description: req.body.description != null ? clean(req.body.description).slice(0, 1200) : current.description,
+    intro: req.body.intro != null ? clean(req.body.intro).slice(0, 800) : current.intro,
+    initiativeId: req.body.initiativeId != null ? clean(req.body.initiativeId).slice(0, 80) : current.initiativeId,
+    updatedAt: new Date().toISOString()
+  };
+  setSetting('eventMode', next);
+  res.json({ ok: true, eventMode: next });
+});
+
+app.get('/api/admin/events', auth, (_req, res) => {
+  const events = db.prepare('SELECT * FROM events ORDER BY createdAt DESC').all();
+  res.json({ ok: true, events });
+});
+
+app.post('/api/admin/events', auth, (req, res) => {
+  const input = req.body.event && typeof req.body.event === 'object' ? req.body.event : req.body;
+  const title = clean(input.title).slice(0, 140);
+  if (!title) return res.status(400).json({ error: 'Event title is required.' });
+  const status = ['published', 'draft', 'archived'].includes(clean(input.status)) ? clean(input.status) : 'draft';
+  const now = new Date().toISOString();
+  const id = clean(input.id);
+  const existing = id ? db.prepare('SELECT * FROM events WHERE id = ?').get(id) : null;
+  const event = {
+    id: existing ? existing.id : (id || crypto.randomUUID()),
+    title,
+    description: clean(input.description).slice(0, 1600),
+    location: clean(input.location).slice(0, 160),
+    date: clean(input.date).slice(0, 80),
+    status,
+    imageUrl: clean(input.imageUrl).slice(0, 500),
+    createdAt: existing ? existing.createdAt : now,
+    updatedAt: now
+  };
+  if (existing) {
+    db.prepare('UPDATE events SET title=?, description=?, location=?, date=?, status=?, imageUrl=?, updatedAt=? WHERE id=?')
+      .run(event.title, event.description, event.location, event.date, event.status, event.imageUrl, event.updatedAt, event.id);
+  } else {
+    db.prepare('INSERT INTO events (id,title,description,location,date,status,imageUrl,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?)')
+      .run(event.id, event.title, event.description, event.location, event.date, event.status, event.imageUrl, event.createdAt, event.updatedAt);
+  }
+  res.json({ ok: true, event });
+});
+
+app.delete('/api/admin/events/:id', auth, (req, res) => {
+  const result = db.prepare('DELETE FROM events WHERE id = ?').run(req.params.id);
+  if (!result.changes) return res.status(404).json({ error: 'Event not found.' });
+  res.json({ ok: true, deleted: req.params.id });
+});
+
+app.get('/api/admin/content', auth, (_req, res) => {
+  res.json({ ok: true, content: getContent() });
+});
+
+app.post('/api/admin/content', auth, (req, res) => {
+  const input = req.body.content && typeof req.body.content === 'object' ? req.body.content : req.body;
+  const next = getContent();
+  CONTENT_KEYS.forEach(key => {
+    if (Object.prototype.hasOwnProperty.call(input, key)) next[key] = clean(input[key]).slice(0, /Lead$/.test(key) ? 600 : 160);
+  });
+  setSetting('content', next);
+  res.json({ ok: true, content: next });
+});
+
+app.post('/api/admin/applications/:id/notes', auth, (req, res) => {
+  const notes = clean(req.body.notes).slice(0, 2000);
+  const updatedAt = new Date().toISOString();
+  const result = db.prepare('UPDATE applications SET adminNotes = ?, updatedAt = ? WHERE id = ?').run(notes, updatedAt, req.params.id);
+  if (!result.changes) return res.status(404).json({ error: 'Not found' });
+  const appEntry = rowToApp(db.prepare('SELECT * FROM applications WHERE id = ?').get(req.params.id));
+  res.json({ ok: true, application: { ...appEntry, whatsappLink: waLinkForApp(appEntry) } });
+});
+
+app.post('/api/admin/password', auth, (req, res) => {
+  const next = clean(req.body.newPassword);
+  if (next.length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters.' });
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(next, salt, 32).toString('hex');
+  setSetting('adminPasswordHash', `${salt}:${hash}`);
+  res.json({ ok: true });
 });
 
 // Health check for hosting platforms

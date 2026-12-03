@@ -1,262 +1,530 @@
 (() => {
   'use strict';
 
-  const header = document.getElementById('site-header');
-  const progress = document.getElementById('scroll-progress');
-  const intro = document.getElementById('home');
-  const onScroll = () => {
-    const y = window.scrollY;
-    if (header) {
-      header.classList.toggle('scrolled', y > 20);
-      const overIntro = intro ? intro.getBoundingClientRect().bottom > header.offsetHeight : y < 200;
-      header.classList.toggle('on-dark', overIntro);
-    }
-    if (progress) {
-      const h = document.documentElement.scrollHeight - window.innerHeight;
-      progress.style.width = (h > 0 ? (y / h) * 100 : 0) + '%';
-    }
+  const $ = (id) => document.getElementById(id);
+  const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+  const escapeHtml = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+
+  /* ------------------------------------------------------------
+     Toast
+     ------------------------------------------------------------ */
+  const toast = $('toast');
+  const showToast = (message) => {
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.add('show');
+    toast.setAttribute('aria-hidden', 'false');
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => {
+      toast.classList.remove('show');
+      toast.setAttribute('aria-hidden', 'true');
+    }, 3400);
   };
-  onScroll();
-  window.addEventListener('scroll', onScroll, { passive: true });
 
-  const menuToggle = document.getElementById('menu-toggle');
-  const siteNav = document.getElementById('site-nav');
-  if (menuToggle && siteNav) {
-    const closeMenu = () => {
-      menuToggle.setAttribute('aria-expanded', 'false');
-      siteNav.classList.remove('open');
-      document.body.style.overflow = '';
-    };
-    menuToggle.addEventListener('click', () => {
-      const open = menuToggle.getAttribute('aria-expanded') === 'true';
-      menuToggle.setAttribute('aria-expanded', String(!open));
-      siteNav.classList.toggle('open', !open);
-      document.body.style.overflow = !open ? 'hidden' : '';
-    });
-    siteNav.querySelectorAll('a').forEach(a => a.addEventListener('click', closeMenu));
-    document.addEventListener('click', (e) => {
-      if (menuToggle.getAttribute('aria-expanded') === 'true' && !siteNav.contains(e.target) && !menuToggle.contains(e.target)) closeMenu();
-    });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
-    window.addEventListener('resize', () => { if (window.innerWidth > 760) closeMenu(); });
-  }
+  /* ------------------------------------------------------------
+     Header, menu and progress
+     ------------------------------------------------------------ */
+  const header = $('site-header');
+  const progress = $('scroll-progress');
+  const hero = $('home');
+  const rail = $('section-rail');
+  const railLinks = rail ? Array.from(rail.querySelectorAll('a')) : [];
+  const railSections = railLinks.map((link) => document.querySelector(link.getAttribute('href'))).filter(Boolean);
 
-  const orbitLinks = Array.from(document.querySelectorAll('.orbit-rail a'));
-  if (orbitLinks.length) {
-    const orbitSections = orbitLinks
-      .map(link => document.querySelector(link.getAttribute('href')))
-      .filter(Boolean);
-    const updateOrbit = () => {
+  const updateFrame = () => {
+    const y = window.scrollY;
+    if (header) header.classList.toggle('scrolled', y > 24);
+    if (progress) {
+      const height = document.documentElement.scrollHeight - window.innerHeight;
+      progress.style.width = (height > 0 ? (y / height) * 100 : 0) + '%';
+    }
+    if (rail && railSections.length) {
       const focusY = window.innerHeight * 0.5;
       let activeId = '';
-      let bestDistance = Infinity;
-      orbitSections.forEach((section) => {
+      let best = Infinity;
+      railSections.forEach((section) => {
         const rect = section.getBoundingClientRect();
         const nearestY = Math.min(Math.max(focusY, rect.top), rect.bottom);
         const distance = Math.abs(nearestY - focusY);
-        if (distance < bestDistance) { bestDistance = distance; activeId = section.id; }
+        if (distance < best) { best = distance; activeId = section.id; }
       });
-      orbitLinks.forEach((link) => {
-        const isActive = link.getAttribute('href') === '#' + activeId;
-        link.classList.toggle('active', isActive);
-        if (isActive) link.setAttribute('aria-current', 'location');
+      railLinks.forEach((link) => {
+        const on = link.getAttribute('href') === '#' + activeId;
+        link.classList.toggle('active', on);
+        if (on) link.setAttribute('aria-current', 'location');
         else link.removeAttribute('aria-current');
       });
+      const activeSection = activeId ? document.getElementById(activeId) : null;
+      const dark = !!activeSection && (activeSection.dataset.bg === 'dark' || activeSection.classList.contains('hero'));
+      rail.classList.toggle('on-dark', dark);
+    }
+  };
+  updateFrame();
+  window.addEventListener('scroll', updateFrame, { passive: true });
+  window.addEventListener('resize', updateFrame, { passive: true });
+
+  const menuToggle = $('menu-toggle');
+  const siteNav = $('site-nav');
+  if (menuToggle && siteNav) {
+    const closeMenu = (restoreFocus) => {
+      menuToggle.setAttribute('aria-expanded', 'false');
+      menuToggle.setAttribute('aria-label', 'Open menu');
+      siteNav.classList.remove('open');
+      document.body.classList.remove('menu-open');
+      if (restoreFocus) menuToggle.focus();
     };
-    updateOrbit();
-    window.addEventListener('scroll', updateOrbit, { passive: true });
-    window.addEventListener('resize', updateOrbit, { passive: true });
+    const openMenu = () => {
+      menuToggle.setAttribute('aria-expanded', 'true');
+      menuToggle.setAttribute('aria-label', 'Close menu');
+      siteNav.classList.add('open');
+      document.body.classList.add('menu-open');
+      const first = siteNav.querySelector('a');
+      if (first) first.focus({ preventScroll: true });
+    };
+    menuToggle.addEventListener('click', () => {
+      if (menuToggle.getAttribute('aria-expanded') === 'true') closeMenu(true);
+      else openMenu();
+    });
+    siteNav.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => closeMenu(false)));
+    document.addEventListener('click', (event) => {
+      if (menuToggle.getAttribute('aria-expanded') !== 'true') return;
+      if (siteNav.contains(event.target) || menuToggle.contains(event.target)) return;
+      closeMenu(false);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') closeMenu(true);
+    });
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 820 && menuToggle.getAttribute('aria-expanded') === 'true') closeMenu(false);
+    });
   }
 
+  /* ------------------------------------------------------------
+     Reveal on scroll
+     ------------------------------------------------------------ */
   const reveals = document.querySelectorAll('.reveal');
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-          window.dispatchEvent(new Event('heaven:layout'));
-          io.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-    reveals.forEach(el => io.observe(el));
-  } else {
-    reveals.forEach(el => el.classList.add('visible'));
-  }
-  reveals.forEach(el => el.addEventListener('transitionend', (event) => {
-    if (event.target === el && event.propertyName === 'transform') window.dispatchEvent(new Event('heaven:layout'));
-  }));
-
-  const counters = document.querySelectorAll('.counter[data-target]');
-  if (counters.length && 'IntersectionObserver' in window) {
-    const cio = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
+      entries.forEach((entry) => {
         if (!entry.isIntersecting) return;
-        const el = entry.target;
-        const target = Number(el.dataset.target || 0);
-        const start = performance.now();
-        const tick = (now) => {
-          const p = Math.min((now - start) / 1400, 1);
-          el.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 3))));
-          if (p < 1) requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-        cio.unobserve(el);
+        entry.target.classList.add('visible');
+        io.unobserve(entry.target);
       });
-    }, { threshold: 0.5 });
-    counters.forEach(c => cio.observe(c));
+    }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+    reveals.forEach((el) => io.observe(el));
+  } else {
+    reveals.forEach((el) => el.classList.add('visible'));
   }
 
-  // Native scroll stays in the browser; the intro and interactions only react to it.
+  /* ------------------------------------------------------------
+     Motion engines (progressive enhancement)
+     ------------------------------------------------------------ */
   import('./scroll-engine.js').then((module) => module.initSmoothScroll()).catch(() => {});
   Promise.all([
     import('./background-engine.js'),
-    import('./intro-engine.js?v=20261201-story'),
+    import('./story-engine.js?v=20261202-transformation'),
     import('./interaction-engine.js')
-  ]).then(([backgroundModule, introModule, interactionModule]) => {
+  ]).then(([backgroundModule, storyModule, interactionModule]) => {
     backgroundModule.initBackground();
-    introModule.initIntro();
+    storyModule.initIntro();
     interactionModule.initInteractions();
   }).catch(() => {});
-  import('./rating-engine.js?v=20261201-story').then((module) => module.initRating()).catch(() => {});
+  import('./rating-engine.js?v=20261202-transformation').then((module) => module.initRating()).catch(() => {});
 
-  document.querySelectorAll('.faq-q').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const item = btn.closest('.faq-item');
-      if (!item) return;
-      const panel = item.querySelector('.faq-panel');
-      const open = btn.getAttribute('aria-expanded') === 'true';
-      btn.setAttribute('aria-expanded', String(!open));
-      item.classList.toggle('open', !open);
-      if (panel) panel.hidden = open;
-      window.dispatchEvent(new Event('heaven:layout'));
-    });
-  });
+  /* ------------------------------------------------------------
+     Public configuration: events, event mode and editable copy
+     ------------------------------------------------------------ */
+  const eventFeature = $('events-feature');
+  const eventTitle = $('event-feature-title');
+  const eventDescription = $('event-feature-description');
+  const eventIntro = $('event-feature-intro');
+  const eventsGrid = $('events-grid');
+  const eventsEmpty = $('events-empty');
+  const eventsStatus = $('events-status');
+  const eventParticipation = $('event-participation');
+  const eventParticipationTitle = $('event-participation-title');
+  const eventParticipationIntro = $('event-participation-intro');
+  const eventDetails = $('event-details');
+  let eventModeEnabled = false;
 
-  const toast = document.getElementById('toast');
-  const showToast = (msg) => {
-    if (!toast) return;
-    toast.textContent = msg;
-    toast.classList.add('show');
-    toast.setAttribute('aria-hidden', 'false');
-    clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => { toast.classList.remove('show'); toast.setAttribute('aria-hidden', 'true'); }, 3000);
+  const readDate = (value) => {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime()) && raw.length > 4) {
+      return parsed.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    return raw;
   };
 
-  const form = document.getElementById('volunteer-form');
-  const fld = (name) => form?.elements.namedItem(name);
-  const success = document.getElementById('form-success');
-  const successMessage = document.getElementById('success-message');
-  const sendAnother = document.getElementById('send-another');
-  const notifyLink = document.getElementById('notify-whatsapp');
-  const retryBtn = document.getElementById('retry-submit');
-  const syncNote = document.getElementById('sync-note');
-  const expDetails = document.getElementById('experience-details');
-  const expText = document.getElementById('experience-text');
-  const expRadios = document.querySelectorAll('input[name="experience"]');
+  const safeUrl = (value) => (/^https?:\/\//i.test(String(value || '').trim()) ? String(value).trim() : '');
+
+  const eventMarkup = (event) => {
+    const image = safeUrl(event.imageUrl);
+    return `<article class="event-card">
+      ${image ? `<img class="event-card-image" src="${escapeHtml(image)}" alt="" loading="lazy" decoding="async">` : ''}
+      <span class="event-card-date">${escapeHtml(readDate(event.date) || 'Upcoming')}</span>
+      <h3>${escapeHtml(event.title)}</h3>
+      ${event.description ? `<p>${escapeHtml(event.description)}</p>` : ''}
+      ${event.location ? `<span class="event-card-location"><span aria-hidden="true">⌖</span> ${escapeHtml(event.location)}</span>` : ''}
+    </article>`;
+  };
+
+  const setEventDetails = (visible) => {
+    if (!eventDetails) return;
+    eventDetails.classList.toggle('is-visible', visible);
+    eventDetails.setAttribute('aria-hidden', String(!visible));
+    if ('inert' in eventDetails) eventDetails.inert = !visible;
+    if (!visible) {
+      ['eventResponseDetails', 'eventAvailability'].forEach((name) => {
+        const el = form?.elements.namedItem(name);
+        if (el) { el.value = ''; el.classList.remove('invalid'); }
+      });
+      const interest = form?.elements.namedItem('eventInterest');
+      if (interest) interest.value = '';
+      clearError('eventResponseDetails');
+      clearError('eventAvailability');
+    }
+  };
+
+  const setEventMode = (mode) => {
+    eventModeEnabled = !!mode?.enabled;
+    if (eventParticipation) {
+      eventParticipation.hidden = !eventModeEnabled;
+      eventParticipation.querySelectorAll('input, select, textarea').forEach((el) => {
+        el.disabled = !eventModeEnabled;
+        if (!eventModeEnabled && el.type === 'radio') el.checked = false;
+      });
+    }
+    if (eventParticipationTitle && eventModeEnabled) eventParticipationTitle.textContent = mode.title || 'Hospital Companion Initiative';
+    if (eventParticipationIntro && eventModeEnabled) eventParticipationIntro.textContent = mode.intro || mode.description || '';
+    if (!eventModeEnabled) setEventDetails(false);
+    else {
+      const yes = form?.querySelector('input[name="eventParticipationChoice"][value="yes"]')?.checked;
+      setEventDetails(!!yes);
+    }
+  };
+
+  const applyContent = (content) => {
+    if (!content) return;
+    document.querySelectorAll('[data-content]').forEach((el) => {
+      const key = el.dataset.content;
+      const value = content[key];
+      if (typeof value === 'string' && value.trim()) el.textContent = value.trim();
+    });
+  };
+
+  const renderEvents = (config) => {
+    const mode = config?.eventMode || { enabled: false };
+    const events = Array.isArray(config?.events) ? config.events : [];
+
+    setEventMode(mode);
+
+    if (eventFeature) {
+      const show = !!mode.enabled;
+      eventFeature.hidden = !show;
+      if (show) {
+        if (eventTitle) eventTitle.textContent = mode.title || 'Hospital Companion Initiative';
+        if (eventDescription) eventDescription.textContent = mode.description || '';
+        if (eventIntro) {
+          eventIntro.textContent = mode.intro || '';
+          eventIntro.hidden = !mode.intro;
+        }
+      }
+    }
+
+    if (eventsGrid) eventsGrid.innerHTML = events.map(eventMarkup).join('');
+    if (eventsEmpty) eventsEmpty.hidden = events.length > 0;
+    if (eventsStatus) {
+      eventsStatus.hidden = false;
+      eventsStatus.textContent = events.length
+        ? `${events.length} published initiative${events.length === 1 ? '' : 's'}`
+        : 'No published events right now — new dates will appear here.';
+    }
+  };
+
+  const loadPublicConfig = async () => {
+    const api = window.HEAVEN_API_URL;
+    const url = api
+      ? `${api}${api.includes('?') ? '&' : '?'}action=publicConfig`
+      : '/api/public-config';
+    try {
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error('Could not load public configuration');
+      const data = await res.json();
+      if (!data || data.ok === false) throw new Error(data?.error || 'Could not load public configuration');
+      applyContent(data.content);
+      renderEvents(data);
+    } catch (_) {
+      // The default copy stays readable; only live data is unavailable.
+      renderEvents({ eventMode: { enabled: false }, events: [] });
+      if (eventsStatus) {
+        eventsStatus.hidden = false;
+        eventsStatus.textContent = 'Live initiatives are unavailable right now. Please check back soon.';
+      }
+    }
+  };
+  loadPublicConfig();
+
+  /* ------------------------------------------------------------
+     Volunteer application — five steps
+     ------------------------------------------------------------ */
+  const form = $('volunteer-form');
+  const success = $('form-success');
+  const successMessage = $('success-message');
+  const sendAnother = $('send-another');
+  const notifyLink = $('notify-whatsapp');
+  const retryBtn = $('retry-submit');
+  const syncNote = $('sync-note');
+  const expDetails = $('experience-details');
+  const expText = $('experience-text');
+  const expRadios = form ? Array.from(form.querySelectorAll('input[name="experience"]')) : [];
+  const steps = form ? Array.from(form.querySelectorAll('.form-step')) : [];
+  const indicators = Array.from(document.querySelectorAll('[data-step-indicator]'));
+  const stepLabel = $('form-step-label');
+  const progressBar = $('form-progress-bar');
+  const backBtn = $('step-back');
+  const nextBtn = $('step-next');
+  const submitBtn = $('step-submit');
+  const submitText = submitBtn?.querySelector('span');
+  const summary = $('form-summary');
+  const stepper = $('form-stepper');
+  const stepStatus = document.querySelector('.step-status');
+  const applicationCard = document.querySelector('.application-card');
 
   const PENDING_KEY = 'heaven-pending-applications';
   let latestPayload = null;
+  let currentStep = 1;
+  let maxVisited = 1;
 
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+  const field = (name) => form?.elements.namedItem(name);
+  const checked = (name) => form?.querySelector(`input[name="${name}"]:checked`)?.value || '';
+  const checkedList = (name) => Array.from(form?.querySelectorAll(`input[name="${name}"]:checked`) || []).map((el) => el.value.trim()).filter(Boolean);
 
-  function readPending() {
+  const readPending = () => {
     try { return JSON.parse(localStorage.getItem(PENDING_KEY) || '[]'); } catch (_) { return []; }
-  }
-  function savePending(payload) {
+  };
+  const savePending = (payload) => {
     try {
-      const all = readPending().filter(p => p.clientId !== payload.clientId);
+      const all = readPending().filter((p) => p.clientId !== payload.clientId);
       all.push({ clientId: payload.clientId, payload, savedAt: new Date().toISOString() });
       localStorage.setItem(PENDING_KEY, JSON.stringify(all.slice(-10)));
     } catch (_) {}
-  }
-  function removePending(clientId) {
+  };
+  const removePending = (clientId) => {
     try {
-      const all = readPending().filter(p => p.clientId !== clientId);
-      localStorage.setItem(PENDING_KEY, JSON.stringify(all));
+      localStorage.setItem(PENDING_KEY, JSON.stringify(readPending().filter((p) => p.clientId !== clientId)));
     } catch (_) {}
+  };
+
+  function errorNode(key) {
+    return form?.querySelector(`[data-error-for="${key}"]`);
+  }
+  function inputsFor(key) {
+    const byName = form ? Array.from(form.querySelectorAll(`[name="${key}"]`)) : [];
+    if (byName.length) return byName;
+    const byId = document.getElementById(key);
+    return byId ? [byId] : [];
+  }
+  function setError(key, message) {
+    const node = errorNode(key);
+    if (node) node.textContent = message;
+    inputsFor(key).forEach((el) => el.classList.add('invalid'));
+  }
+  function clearError(key) {
+    const node = errorNode(key);
+    if (node) node.textContent = '';
+    inputsFor(key).forEach((el) => el.classList.remove('invalid'));
+  }
+  function clearAllErrors() {
+    form?.querySelectorAll('.field-error').forEach((el) => { el.textContent = ''; });
+    form?.querySelectorAll('.invalid').forEach((el) => el.classList.remove('invalid'));
+  }
+  function focusFirstError(scope) {
+    const target = scope?.querySelector('.invalid') || scope?.querySelector('.field-error:not(:empty)');
+    if (!target) return;
+    const fieldWrap = target.closest('.field, .choice-fieldset, .consent-line') || target;
+    fieldWrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const focusable = fieldWrap.querySelector('input, select, textarea, button');
+    if (focusable) {
+      try { focusable.focus({ preventScroll: true }); } catch (_) { focusable.focus(); }
+    }
   }
 
-  const setExpVisible = (visible) => {
+  function setExpVisible(visible) {
     if (!expDetails) return;
     expDetails.classList.toggle('is-visible', visible);
     expDetails.setAttribute('aria-hidden', String(!visible));
     if ('inert' in expDetails) expDetails.inert = !visible;
-    window.dispatchEvent(new Event('heaven:layout'));
-    if (expText && !visible) { expText.value = ''; clearError('experience-text'); }
-  };
-  expRadios.forEach(r => r.addEventListener('change', () => {
-    setExpVisible(r.value === 'yes' && r.checked);
-    clearError('experience');
-  }));
+    if (!visible && expText) {
+      expText.value = '';
+      expText.classList.remove('invalid');
+      clearError('experience-text');
+    }
+  }
+  expRadios.forEach((radio) => {
+    radio.addEventListener('change', () => {
+      setExpVisible(radio.value === 'yes' && radio.checked);
+      clearError('experience');
+    });
+  });
   setExpVisible(!!form?.querySelector('input[name="experience"][value="yes"]')?.checked);
 
-  function clearError(key) {
-    document.querySelectorAll(`[data-error-for="${key}"]`).forEach(el => { el.textContent = ''; });
-    const inputs = form?.elements[key];
-    if (inputs) {
-      (inputs.length !== undefined ? Array.from(inputs) : [inputs]).forEach(el => el.classList?.remove('invalid'));
-    }
-    const byId = document.getElementById(key);
-    if (byId) byId.classList.remove('invalid');
-    const detail = expDetails?.querySelector('.f-err-detail');
-    if (key === 'experience-text' && detail) detail.textContent = '';
-  }
-  function setError(key, msg) {
-    const el = document.querySelector(`[data-error-for="${key}"]`);
-    if (el) el.textContent = msg;
-    const inputs = form?.elements[key];
-    if (inputs) {
-      (inputs.length !== undefined ? Array.from(inputs) : [inputs]).forEach(el => el.classList?.add('invalid'));
-    }
-    const byId = document.getElementById(key);
-    if (byId) byId.classList.add('invalid');
-  }
-  function clearAllErrors() {
-    form?.querySelectorAll('.field-error, .f-err-detail').forEach(el => { el.textContent = ''; });
-    form?.querySelectorAll('.invalid').forEach(el => el.classList.remove('invalid'));
-  }
-
-  function validate() {
-    clearAllErrors();
+  /* ---------- validation ---------- */
+  function validateStep(step) {
+    if (!form) return true;
     let ok = true;
-    const checked = (name) => form.querySelector(`input[name="${name}"]:checked`)?.value || '';
-    const checkedList = (name) => Array.from(form.querySelectorAll(`input[name="${name}"]:checked`)).map(el => el.value.trim()).filter(Boolean);
-    const name = fld('name').value.trim();
-    const number = fld('number').value.trim();
-    const age = fld('age').value.trim();
-    const email = fld('email').value.trim();
-    const city = fld('city').value.trim();
-    const availability = fld('availability').value.trim();
-
-    if (!name) { setError('name', 'Please enter your name.'); ok = false; }
-    if (!number) { setError('number', 'Please enter your phone number.'); ok = false; }
-    else if (!/^[0-9+\-\s()]{7,20}$/.test(number)) { setError('number', 'Please enter a valid phone number.'); ok = false; }
-    if (!age) { setError('age', 'Please enter your age.'); ok = false; }
-    else if (!/^\d+$/.test(age) || Number(age) < 10 || Number(age) > 100) { setError('age', 'Age must be between 10 and 100.'); ok = false; }
-    if (!email) { setError('email', 'Please enter your email.'); ok = false; }
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError('email', 'Please enter a valid email address.'); ok = false; }
-    if (!city) { setError('city', 'Please tell us your city or area.'); ok = false; }
-    if (!availability) { setError('availability', 'Please choose your availability.'); ok = false; }
-    if (!checkedList('skills').length) { setError('skills', 'Please choose at least one role.'); ok = false; }
-    if (!fld('past').value.trim()) { setError('past', 'Please tell us a little about what you did before.'); ok = false; }
-    if (!fld('idea').value.trim()) { setError('idea', 'Please share your idea — big or small.'); ok = false; }
-    if (!checked('contactPreference')) { setError('contactPreference', 'Please choose how we should contact you.'); ok = false; }
-    if (!checked('experience')) { setError('experience', 'Please select an option.'); ok = false; }
-    if (checked('experience') === 'yes' && !expText.value.trim()) {
-      let detailErr = expDetails.querySelector('.f-err-detail');
-      if (!detailErr) {
-        detailErr = document.createElement('small');
-        detailErr.className = 'field-error f-err-detail';
-        detailErr.dataset.errorFor = 'experience-text';
-        expDetails.appendChild(detailErr);
+    if (step === 1) {
+      const name = field('name').value.trim();
+      const number = field('number').value.trim();
+      const age = field('age').value.trim();
+      const email = field('email').value.trim();
+      const city = field('city').value.trim();
+      if (!name) { setError('name', 'Please enter your name.'); ok = false; }
+      if (!number) { setError('number', 'Please enter your phone number.'); ok = false; }
+      else if (!/^[0-9+\-\s()]{7,20}$/.test(number)) { setError('number', 'Please enter a valid phone number.'); ok = false; }
+      if (!age) { setError('age', 'Please enter your age.'); ok = false; }
+      else if (!/^\d+$/.test(age) || Number(age) < 10 || Number(age) > 100) { setError('age', 'Age must be between 10 and 100.'); ok = false; }
+      if (!email) { setError('email', 'Please enter your email.'); ok = false; }
+      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError('email', 'Please enter a valid email address.'); ok = false; }
+      if (!city) { setError('city', 'Please tell us your city or area.'); ok = false; }
+    } else if (step === 2) {
+      if (!field('availability').value.trim()) { setError('availability', 'Please choose your availability.'); ok = false; }
+      if (!checked('contactPreference')) { setError('contactPreference', 'Please choose how we should contact you.'); ok = false; }
+    } else if (step === 3) {
+      if (!checked('experience')) { setError('experience', 'Please select an option.'); ok = false; }
+      if (checked('experience') === 'yes' && !expText.value.trim()) {
+        setError('experience-text', 'Please tell us about your experience.');
+        ok = false;
       }
-      detailErr.textContent = 'Please tell us about your experience.';
-      expText.classList.add('invalid');
-      ok = false;
+      if (!field('past').value.trim()) { setError('past', 'Please tell us a little about what you did before.'); ok = false; }
+      if (!checkedList('skills').length) { setError('skills', 'Please choose at least one role.'); ok = false; }
+    } else if (step === 4) {
+      if (!field('idea').value.trim()) { setError('idea', 'Please share your idea — big or small.'); ok = false; }
+    } else if (step === 5) {
+      if (!field('consent').checked) { setError('consent', 'Please agree before sending.'); ok = false; }
+      if (eventModeEnabled) {
+        const choice = checked('eventParticipationChoice');
+        if (choice === 'yes') {
+          if (!field('eventResponseDetails').value.trim()) { setError('eventResponseDetails', 'Please tell us why you would like to participate.'); ok = false; }
+          if (!field('eventAvailability').value.trim()) { setError('eventAvailability', 'Please choose your availability for this initiative.'); ok = false; }
+        }
+      }
     }
-    if (!fld('consent').checked) { setError('consent', 'Please agree before sending.'); ok = false; }
     return ok;
+  }
+
+  function validateAll() {
+    for (let step = 1; step <= 5; step += 1) {
+      if (validateStep(step)) continue;
+      showStep(step);
+      const scope = steps.find((el) => Number(el.dataset.step) === step);
+      focusFirstError(scope);
+      return false;
+    }
+    return true;
+  }
+
+  /* ---------- steps ---------- */
+  function updateStepChrome() {
+    if (stepLabel) {
+      const label = { 1: 'About you', 2: 'Availability & contact', 3: 'Your background', 4: 'Skills & dreams', 5: 'Review & consent' }[currentStep];
+      stepLabel.textContent = `Step ${currentStep} of 5 · ${label}`;
+    }
+    if (progressBar) progressBar.style.width = `${(currentStep / 5) * 100}%`;
+    if (backBtn) backBtn.hidden = currentStep === 1;
+    if (nextBtn) nextBtn.hidden = currentStep === 5;
+    if (submitBtn) submitBtn.hidden = currentStep !== 5;
+    indicators.forEach((indicator) => {
+      const index = Number(indicator.dataset.stepIndicator);
+      indicator.classList.toggle('is-active', index === currentStep);
+      indicator.classList.toggle('is-complete', index < currentStep);
+      if (index === currentStep) indicator.setAttribute('aria-current', 'step');
+      else indicator.removeAttribute('aria-current');
+    });
+  }
+
+  function showStep(step, options = {}) {
+    const next = clamp(Number(step) || 1, 1, 5);
+    currentStep = next;
+    maxVisited = Math.max(maxVisited, next);
+    steps.forEach((panel) => {
+      const on = Number(panel.dataset.step) === next;
+      panel.hidden = !on;
+      panel.classList.toggle('is-active', on);
+    });
+    updateStepChrome();
+    if (next === 5) buildSummary();
+    if (options.scroll !== false && applicationCard) {
+      applicationCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  nextBtn?.addEventListener('click', () => {
+    const scope = steps.find((el) => Number(el.dataset.step) === currentStep);
+    if (!validateStep(currentStep)) { focusFirstError(scope); return; }
+    showStep(currentStep + 1);
+  });
+  backBtn?.addEventListener('click', () => showStep(currentStep - 1));
+  indicators.forEach((indicator) => {
+    indicator.addEventListener('click', () => {
+      const target = Number(indicator.dataset.stepIndicator);
+      if (target === currentStep) return;
+      if (target > maxVisited) {
+        showToast('Please complete the current step first.');
+        return;
+      }
+      showStep(target);
+    });
+  });
+
+  /* ---------- event participation ---------- */
+  form?.querySelectorAll('input[name="eventParticipationChoice"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      setEventDetails(radio.value === 'yes' && radio.checked);
+      clearError('eventResponseDetails');
+      clearError('eventAvailability');
+    });
+  });
+
+  /* ---------- collected values ---------- */
+  function collectValues() {
+    const base = {
+      clientId: latestPayload?.clientId || uid(),
+      name: field('name').value.trim(),
+      number: field('number').value.trim(),
+      age: field('age').value.trim(),
+      email: field('email').value.trim().toLowerCase(),
+      city: field('city').value.trim(),
+      availability: field('availability').value.trim(),
+      hearAbout: field('hearAbout').value.trim(),
+      skills: checkedList('skills'),
+      past: field('past').value.trim(),
+      talents: checkedList('talents'),
+      idea: field('idea').value.trim(),
+      businessIdea: field('businessIdea').value.trim(),
+      contactPreference: checked('contactPreference'),
+      experience: checked('experience'),
+      experienceDetails: expText.value.trim(),
+      more: field('more').value.trim(),
+      consent: field('consent').checked ? 'yes' : '',
+      eventParticipationChoice: '',
+      eventInterest: '',
+      eventAvailability: '',
+      eventResponseDetails: ''
+    };
+    if (eventModeEnabled) {
+      base.eventParticipationChoice = checked('eventParticipationChoice');
+      if (base.eventParticipationChoice === 'yes') {
+        base.eventInterest = field('eventInterest').value.trim();
+        base.eventAvailability = field('eventAvailability').value.trim();
+        base.eventResponseDetails = field('eventResponseDetails').value.trim();
+      }
+    }
+    return base;
   }
 
   function buildMore(base) {
@@ -271,61 +539,55 @@
     if (base.hearAbout) lines.push(`Heard about us: ${base.hearAbout}`);
     if (base.skills?.length) lines.push(`Skills / roles: ${base.skills.join(', ')}`);
     if (base.contactPreference) lines.push(`Preferred contact: ${base.contactPreference}`);
+    if (base.eventParticipationChoice) {
+      lines.push(`Initiative interest: ${base.eventParticipationChoice === 'yes' ? 'Yes' : 'Not right now'}`);
+      if (base.eventInterest) lines.push(`Initiative contribution: ${base.eventInterest}`);
+      if (base.eventAvailability) lines.push(`Initiative availability: ${base.eventAvailability}`);
+      if (base.eventResponseDetails) lines.push(`Initiative note: ${base.eventResponseDetails}`);
+    }
     lines.push('Consent: Yes - HEAVEN may use these details only to contact me about volunteering.');
     return lines.join('\n');
   }
 
   function payloadFromForm() {
-    const checkedValues = (name) => Array.from(form.querySelectorAll(`input[name="${name}"]:checked`)).map(el => el.value.trim()).filter(Boolean);
-    const base = {
-      clientId: latestPayload?.clientId || uid(),
-      name: fld('name').value.trim(),
-      number: fld('number').value.trim(),
-      age: fld('age').value.trim(),
-      email: fld('email').value.trim().toLowerCase(),
-      city: fld('city').value.trim(),
-      availability: fld('availability').value.trim(),
-      hearAbout: fld('hearAbout').value.trim(),
-      skills: checkedValues('skills'),
-      past: fld('past').value.trim(),
-      talents: checkedValues('talents'),
-      idea: fld('idea').value.trim(),
-      businessIdea: fld('businessIdea').value.trim(),
-      contactPreference: form.querySelector('input[name="contactPreference"]:checked')?.value || '',
-      experience: form.querySelector('input[name="experience"]:checked')?.value || '',
-      experienceDetails: expText.value.trim(),
-      more: fld('more').value.trim(),
-      consent: fld('consent').checked ? 'yes' : ''
-    };
+    const base = collectValues();
     return { ...base, more: buildMore(base) };
   }
 
-  function showSuccessSent(data) {
-    if (successMessage) successMessage.textContent = 'Thank you for reaching out. We read every message with care and will contact you through the method you chose.';
-    if (notifyLink) {
-      const wa = data?.notify?.whatsappLink || '';
-      notifyLink.href = wa || '#';
-      notifyLink.hidden = !wa;
+  function buildSummary() {
+    if (!summary || !form) return;
+    const data = collectValues();
+    const rows = [
+      ['Name', data.name],
+      ['Email', data.email],
+      ['Phone', data.number],
+      ['Age', data.age],
+      ['City / area', data.city],
+      ['Availability', data.availability],
+      ['Preferred contact', data.contactPreference],
+      ['Roles', data.skills.join(', ')],
+      ['Experience', data.experience === 'yes' ? `Yes — ${data.experienceDetails}` : (data.experience === 'no' ? 'Not yet' : '')],
+      ['Talents', data.talents.join(', ')],
+      ['Your idea', data.idea],
+      ['Business / project', data.businessIdea],
+      ['Anything else', data.more]
+    ];
+    if (eventModeEnabled) {
+      rows.push(['Initiative', data.eventParticipationChoice === 'yes'
+        ? `Interested${data.eventInterest ? ` — ${data.eventInterest}` : ''}${data.eventAvailability ? ` · ${data.eventAvailability}` : ''}`
+        : (data.eventParticipationChoice === 'no' ? 'Not right now' : 'No answer yet')]);
     }
-    if (retryBtn) retryBtn.hidden = true;
-    if (syncNote) syncNote.hidden = true;
-    form.hidden = true;
-    success.hidden = false;
-    window.dispatchEvent(new Event('heaven:layout'));
-    success.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    summary.innerHTML = rows
+      .filter(([, value]) => value)
+      .map(([label, value]) => `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd>`)
+      .join('');
   }
 
-  function showSuccessPending() {
-    if (successMessage) successMessage.textContent = 'Your application is saved on this device, but it was not delivered to the admin. Please try again when the internet connection is back.';
-    if (notifyLink) notifyLink.hidden = true;
-    if (retryBtn) retryBtn.hidden = false;
-    if (syncNote) syncNote.hidden = false;
-    form.hidden = true;
-    success.hidden = false;
-    window.dispatchEvent(new Event('heaven:layout'));
-    success.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }
+  form?.querySelector('[data-edit-step]')?.addEventListener('click', (event) => {
+    showStep(Number(event.currentTarget.dataset.editStep) || 1);
+  });
 
+  /* ---------- delivery ---------- */
   async function deliver(payload) {
     const api = window.HEAVEN_API_URL;
     let data;
@@ -349,19 +611,44 @@
     return data;
   }
 
-  form?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!validate()) {
-      const firstInvalid = form.querySelector('.invalid, .field-error:not(:empty)');
-      (firstInvalid?.classList?.contains('field-error') ? firstInvalid.parentElement || firstInvalid : firstInvalid)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
+  function hideFormChrome(hidden) {
+    if (stepper) stepper.hidden = hidden;
+    if (stepStatus) stepStatus.hidden = hidden;
+  }
+
+  function showSuccessSent(data) {
+    if (successMessage) successMessage.textContent = 'Thank you for reaching out. We read every message with care and will contact you through the method you chose.';
+    if (notifyLink) {
+      const wa = data?.notify?.whatsappLink || '';
+      notifyLink.href = wa || '#';
+      notifyLink.hidden = !wa;
     }
+    if (retryBtn) retryBtn.hidden = true;
+    if (syncNote) syncNote.hidden = true;
+    hideFormChrome(true);
+    form.hidden = true;
+    success.hidden = false;
+    success.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function showSuccessPending() {
+    if (successMessage) successMessage.textContent = 'Your application is saved on this device, but it was not delivered to the admin. Please try again when the internet connection is back.';
+    if (notifyLink) notifyLink.hidden = true;
+    if (retryBtn) retryBtn.hidden = false;
+    if (syncNote) syncNote.hidden = false;
+    hideFormChrome(true);
+    form.hidden = true;
+    success.hidden = false;
+    success.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!validateAll()) return;
     latestPayload = payloadFromForm();
-    const submitBtn = form.querySelector('.btn-submit');
-    const submitText = submitBtn?.querySelector('span');
     const original = submitText?.textContent || 'Send my application';
     if (submitBtn) submitBtn.disabled = true;
-    if (submitText) submitText.textContent = 'Sending...';
+    if (submitText) submitText.textContent = 'Sending…';
     try {
       const data = await deliver(latestPayload);
       removePending(latestPayload.clientId);
@@ -380,7 +667,7 @@
     if (!latestPayload) return;
     retryBtn.disabled = true;
     const original = retryBtn.textContent;
-    retryBtn.textContent = 'Sending again...';
+    retryBtn.textContent = 'Sending again…';
     try {
       const data = await deliver(latestPayload);
       removePending(latestPayload.clientId);
@@ -398,28 +685,30 @@
   sendAnother?.addEventListener('click', () => {
     form.reset();
     latestPayload = null;
+    currentStep = 1;
+    maxVisited = 1;
     setExpVisible(false);
+    setEventDetails(false);
     clearAllErrors();
     if (notifyLink) { notifyLink.hidden = true; notifyLink.href = '#'; }
     if (retryBtn) retryBtn.hidden = true;
     if (syncNote) syncNote.hidden = true;
     success.hidden = true;
     form.hidden = false;
-    window.dispatchEvent(new Event('heaven:layout'));
+    hideFormChrome(false);
+    showStep(1, { scroll: false });
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
-  form?.querySelectorAll('input, select, textarea').forEach(el => {
-    el.addEventListener('input', () => {
+  form?.querySelectorAll('input, select, textarea').forEach((el) => {
+    const clear = () => {
       clearError(el.id || el.name);
       el.classList.remove('invalid');
-    });
-    el.addEventListener('change', () => {
-      clearError(el.id || el.name);
-      el.classList.remove('invalid');
-    });
+    };
+    el.addEventListener('input', clear);
+    el.addEventListener('change', clear);
   });
 
-  const year = document.getElementById('year');
+  const year = $('year');
   if (year) year.textContent = String(new Date().getFullYear());
 })();
