@@ -25,6 +25,9 @@ export function initBackground() {
   let height = 0;
   let dpr = 1;
   let theme = 'dark';
+  let themeTarget = 0;
+  let themeMix = 0;
+  let lastThemeCheck = 0;
   let scrollY = window.scrollY || 0;
   let lastScrollY = scrollY;
   let lastScrollAt = performance.now();
@@ -35,6 +38,8 @@ export function initBackground() {
   let raf = 0;
   let lastFrame = 0;
   let lastSpark = 0;
+
+  canvas.dataset.theme = theme;
 
   const pointer = { x: -9999, y: -9999, active: false };
   const meteors = [];
@@ -97,9 +102,14 @@ export function initBackground() {
       }
       isDark = false;
     }
+    // The visible theme blends toward the next environment instead of
+    // snapping, so moving between sections feels like one continuous place.
+    themeTarget = isDark ? 0 : 1;
     const next = isDark ? 'dark' : 'light';
-    theme = next;
-    canvas.dataset.theme = theme;
+    if (next !== theme) {
+      theme = next;
+      canvas.dataset.theme = theme;
+    }
   }
 
   function resize() {
@@ -182,7 +192,7 @@ export function initBackground() {
       ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
     };
 
-    const deep = theme === 'dark' ? 1 : 0.68;
+    const deep = 1 - themeMix * 0.34;
     nebula(width * (0.18 + Math.sin(time * 0.00006) * 0.05), height * 0.2, Math.max(width, height) * 0.62, '31,92,154', 0.26 * deep);
     nebula(width * 0.82, height * (0.76 + Math.cos(time * 0.00005) * 0.05), Math.max(width, height) * 0.5, '150,104,36', 0.16 * deep);
     nebula(width * (0.52 + Math.cos(time * 0.00004) * 0.06), height * (0.52 + Math.sin(time * 0.00007) * 0.05), Math.max(width, height) * 0.42, '78,54,140', 0.12 * deep);
@@ -204,6 +214,12 @@ export function initBackground() {
     ctx.beginPath();
     ctx.ellipse(px, py, pr * 1.5, pr * 0.42, -0.34, 0, Math.PI * 2);
     ctx.stroke();
+
+    // A barely-there warm veil while light sections are in view.
+    if (themeMix > 0.01) {
+      ctx.fillStyle = `rgba(247,243,236,${(themeMix * 0.055).toFixed(3)})`;
+      ctx.fillRect(0, 0, width, height);
+    }
   }
 
   function drawStars(time) {
@@ -255,7 +271,7 @@ export function initBackground() {
       star.near = pointer.active && Math.hypot(pointer.x - x, pointer.y - y) < 150;
 
       const twinkle = 0.5 + 0.5 * Math.sin(time * star.twinkle + star.phase);
-      const alpha = (0.3 + twinkle * 0.55 + star.depth * 0.15 + (star.near ? 0.4 : 0)) * (theme === 'dark' ? 1 : 0.78);
+      const alpha = (0.3 + twinkle * 0.55 + star.depth * 0.15 + (star.near ? 0.4 : 0)) * (theme === 'dark' ? 1 : 0.78) * (1 - themeMix * 0.3);
       const glowSize = star.r * (star.near ? 13 : 9);
       ctx.globalAlpha = Math.min(alpha * 0.72, 0.78);
       ctx.drawImage(starGlows[star.tone], x - glowSize / 2, y - glowSize / 2, glowSize, glowSize);
@@ -407,7 +423,13 @@ export function initBackground() {
     if (now - lastFrame >= frameInterval) {
       lastFrame = now;
       scrollImpulse *= Math.pow(0.94, dt / 16.7);
-      updateTheme();
+      // Section geometry is read at 4Hz, not 60Hz: no layout work per frame.
+      if (now - lastThemeCheck > 250) {
+        lastThemeCheck = now;
+        updateTheme();
+      }
+      themeMix += (themeTarget - themeMix) * Math.min(1, dt / 220);
+      if (Math.abs(themeTarget - themeMix) < 0.002) themeMix = themeTarget;
 
       if (!reduced) {
         const interval = scrollImpulse > 0.6 ? 700 : lowPower ? 3200 : 2000;

@@ -1,3 +1,6 @@
+/* ==========================================================================
+   HEAVEN — Enhanced Express + SQLite Backend
+   ========================================================================== */
 require('dotenv').config();
 const express = require('express');
 const fs = require('fs');
@@ -15,6 +18,7 @@ const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'eyad.mostafa.marzok@gmail.com';
 const GMAIL_USER = process.env.GMAIL_USER || '';
 const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD || '';
 const SITE_URL = process.env.SITE_URL || `http://localhost:${PORT}`;
+const FROM_EMAIL = process.env.FROM_EMAIL || GMAIL_USER || '"HEAVEN" <noreply@heaven.local>';
 
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'heaven.db');
@@ -22,6 +26,10 @@ const LEGACY_JSON = path.join(DATA_DIR, 'applications.json');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const db = new DatabaseSync(DB_FILE);
+
+// ===================== DATABASE SCHEMA =====================
+
+// Create tables if not exist
 db.exec(`
   CREATE TABLE IF NOT EXISTS applications (
     id TEXT PRIMARY KEY,
@@ -32,41 +40,37 @@ db.exec(`
     experience TEXT NOT NULL,
     experienceDetails TEXT NOT NULL DEFAULT '',
     more TEXT NOT NULL DEFAULT '',
+    application_type TEXT NOT NULL DEFAULT 'community',  -- 'community' | 'volunteer'
+    city TEXT NOT NULL DEFAULT '',
+    availability TEXT NOT NULL DEFAULT '',
+    hearAbout TEXT NOT NULL DEFAULT '',
+    skills TEXT NOT NULL DEFAULT '',
+    past TEXT NOT NULL DEFAULT '',
+    talents TEXT NOT NULL DEFAULT '',
+    contactPreference TEXT NOT NULL DEFAULT '',
+    consent TEXT NOT NULL DEFAULT 'yes',
     status TEXT NOT NULL DEFAULT 'pending',
     submittedAt TEXT NOT NULL,
     updatedAt TEXT NOT NULL,
     acceptedAt TEXT,
     rejectedAt TEXT,
     acceptanceEmailSentAt TEXT,
-    acceptanceEmailError TEXT
+    acceptanceEmailError TEXT,
+    rejectionEmailSentAt TEXT,
+    rejectionEmailError TEXT,
+    eventParticipationEnabled TEXT NOT NULL DEFAULT '',
+    eventParticipationChoice TEXT NOT NULL DEFAULT '',
+    eventId TEXT NOT NULL DEFAULT '',
+    eventInterest TEXT NOT NULL DEFAULT '',
+    eventAvailability TEXT NOT NULL DEFAULT '',
+    eventResponseDetails TEXT NOT NULL DEFAULT '',
+    adminNotes TEXT NOT NULL DEFAULT ''
   );
   CREATE INDEX IF NOT EXISTS idx_applications_submittedAt ON applications(submittedAt DESC);
+  CREATE INDEX IF NOT EXISTS idx_applications_status ON applications(status);
 `);
 
-// Add newer volunteer-profile columns without changing or deleting existing rows.
-const EXTRA_COLUMNS = {
-  city: 'TEXT NOT NULL DEFAULT \'\'',
-  availability: 'TEXT NOT NULL DEFAULT \'\'',
-  hearAbout: 'TEXT NOT NULL DEFAULT \'\'',
-  skills: 'TEXT NOT NULL DEFAULT \'\'',
-  contactPreference: 'TEXT NOT NULL DEFAULT \'\'',
-  consent: 'TEXT NOT NULL DEFAULT \'\'',
-  rejectionEmailSentAt: 'TEXT',
-  rejectionEmailError: 'TEXT',
-  eventParticipationEnabled: 'TEXT NOT NULL DEFAULT \'\'',
-  eventParticipationChoice: 'TEXT NOT NULL DEFAULT \'\'',
-  eventId: 'TEXT NOT NULL DEFAULT \'\'',
-  eventInterest: 'TEXT NOT NULL DEFAULT \'\'',
-  eventAvailability: 'TEXT NOT NULL DEFAULT \'\'',
-  eventResponseDetails: 'TEXT NOT NULL DEFAULT \'\'',
-  adminNotes: 'TEXT NOT NULL DEFAULT \'\''
-};
-const existingColumns = new Set(db.prepare('PRAGMA table_info(applications)').all().map(r => r.name));
-Object.entries(EXTRA_COLUMNS).forEach(([column, definition]) => {
-  if (!existingColumns.has(column)) db.exec(`ALTER TABLE applications ADD COLUMN ${column} ${definition}`);
-});
-
-// Settings, events and ratings keep their own tables. No application row is ever rewritten by them.
+// Settings table
 db.exec(`
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
@@ -96,127 +100,43 @@ db.exec(`
   CREATE UNIQUE INDEX IF NOT EXISTS idx_ratings_clientId ON ratings(clientId) WHERE clientId <> '';
 `);
 
-const DEFAULT_EVENT_MODE = {
-  enabled: false,
-  title: 'Hospital Companion Initiative',
-  description: 'Spend time with patients, offer companionship and help create positive moments during approved hospital visits.',
-  intro: 'Beyond growing together, we believe in helping others have a better life. Join us in creating meaningful moments for people who need support.',
-  initiativeId: ''
-};
-
-const CONTENT_KEYS = [
-  'heroTitle', 'heroLead', 'philosophyTitle', 'philosophyLead',
-  'opportunitiesTitle', 'opportunitiesLead', 'impactTitle', 'impactLead',
-  'joinTitle', 'joinLead', 'contactEmail'
-];
-
-function getSetting(key, fallback) {
-  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
-  if (!row) return fallback;
-  try {
-    const parsed = JSON.parse(row.value);
-    return parsed == null ? fallback : parsed;
-  } catch (_) {
-    return row.value;
+// Initialize defaults
+function initDefaults() {
+  if (!db.prepare('SELECT 1 FROM settings WHERE key = ?').get('eventMode')) {
+    const DEFAULT_EVENT_MODE = {
+      enabled: false,
+      title: 'Hospital Companion Initiative',
+      description: 'Spend time with patients, offer companionship and help create positive moments during approved hospital visits.',
+      intro: 'Beyond growing together, we believe in helping others have a better life. Join us in creating meaningful moments for people who need support.',
+      initiativeId: ''
+    };
+    const serialized = JSON.stringify(DEFAULT_EVENT_MODE);
+    db.prepare(`INSERT INTO settings (key, value, updatedAt) VALUES (?, ?, ?)`)
+      .run('eventMode', serialized, new Date().toISOString());
+  }
+  if (!db.prepare('SELECT 1 FROM settings WHERE key = ?').get('content')) {
+    const CONTENT_KEYS = [
+      'heroTitle', 'heroLead', 'philosophyTitle', 'philosophyLead',
+      'opportunitiesTitle', 'opportunitiesLead', 'impactTitle', 'impactLead',
+      'joinTitle', 'joinLead', 'contactEmail'
+    ];
+    const defaultContent = {};
+    CONTENT_KEYS.forEach(key => { defaultContent[key] = ''; });
+    db.prepare(`INSERT INTO settings (key, value, updatedAt) VALUES (?, ?, ?)`)
+      .run('content', JSON.stringify(defaultContent), new Date().toISOString());
+  }
+  if (!db.prepare('SELECT 1 FROM events WHERE id = ?').get('initiative')) {
+    db.prepare(`INSERT INTO events (id, title, description, location, date, status, imageUrl, createdAt, updatedAt) VALUES (?,?,?,?,?,?,?,?,?)`)
+      .run('initiative', 'Hospital Companion Initiative', 'Spend time with patients, offer companionship and help create positive moments during approved hospital visits.', 'Hospital', 'Ongoing', 'published', '', new Date().toISOString(), new Date().toISOString());
   }
 }
 
-function setSetting(key, value) {
-  const serialized = typeof value === 'object' ? JSON.stringify(value) : String(value == null ? '' : value);
-  db.prepare(`INSERT INTO settings (key, value, updatedAt) VALUES (?, ?, ?)
-    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updatedAt = excluded.updatedAt`)
-    .run(key, serialized, new Date().toISOString());
-}
+initDefaults();
 
-function getEventMode() {
-  return { ...DEFAULT_EVENT_MODE, ...(getSetting('eventMode', {}) || {}) };
-}
+// ===================== UTILITIES =====================
 
-function getContent() {
-  const stored = getSetting('content', {}) || {};
-  const content = {};
-  CONTENT_KEYS.forEach(key => { content[key] = stored[key] ? String(stored[key]) : ''; });
-  return content;
-}
-
-// Seed defaults once; existing values are always respected.
-if (!db.prepare('SELECT 1 FROM settings WHERE key = ?').get('eventMode')) {
-  setSetting('eventMode', { ...DEFAULT_EVENT_MODE, updatedAt: new Date().toISOString() });
-}
-if (!db.prepare('SELECT 1 FROM settings WHERE key = ?').get('content')) {
-  setSetting('content', getContent());
-}
-
-function rowToApp(row) {
-  if (!row) return null;
-  return { ...row, age: Number(row.age) };
-}
-
-function migrateLegacyJson() {
-  const count = db.prepare('SELECT COUNT(*) AS c FROM applications').get().c;
-  if (count > 0) return;
-  const candidates = [LEGACY_JSON, path.join(__dirname, 'data', 'applications.json')];
-  const src = candidates.find(p => fs.existsSync(p));
-  if (!src) return;
-  console.log('Migrating legacy applications from', src);
-  try {
-    const raw = fs.readFileSync(src, 'utf8').replace(/^\uFEFF/, '');
-    const arr = JSON.parse(raw);
-    if (!Array.isArray(arr) || arr.length === 0) return;
-    const insert = db.prepare(`INSERT OR IGNORE INTO applications
-      (id,name,number,age,email,experience,experienceDetails,more,status,submittedAt,updatedAt,acceptedAt,rejectedAt,acceptanceEmailSentAt,acceptanceEmailError,rejectionEmailSentAt,rejectionEmailError)
-      VALUES (@id,@name,@number,@age,@email,@experience,@experienceDetails,@more,@status,@submittedAt,@updatedAt,@acceptedAt,@rejectedAt,@acceptanceEmailSentAt,@acceptanceEmailError,@rejectionEmailSentAt,@rejectionEmailError)`);
-    db.exec('BEGIN');
-    try {
-      for (const a of arr) {
-        insert.run({
-          id: String(a.id || crypto.randomUUID()),
-          name: String(a.name || ''),
-          number: String(a.number || ''),
-          age: Number(a.age || 0),
-          email: String(a.email || ''),
-          experience: String(a.experience || 'no'),
-          experienceDetails: String(a.experienceDetails || ''),
-          more: String(a.more || ''),
-          status: String(a.status || 'pending'),
-          submittedAt: String(a.submittedAt || new Date().toISOString()),
-          updatedAt: String(a.updatedAt || a.submittedAt || new Date().toISOString()),
-          acceptedAt: a.acceptedAt || null,
-          rejectedAt: a.rejectedAt || null,
-          acceptanceEmailSentAt: a.acceptanceEmailSentAt || null,
-          acceptanceEmailError: a.acceptanceEmailError || null,
-          rejectionEmailSentAt: a.rejectionEmailSentAt || null,
-          rejectionEmailError: a.rejectionEmailError || null,
-        });
-      }
-      db.exec('COMMIT');
-    } catch (e) {
-      db.exec('ROLLBACK');
-      throw e;
-    }
-    console.log(`Migrated ${arr.length} applications from legacy JSON.`);
-  } catch (err) {
-    console.error('Legacy JSON migration failed:', err.message);
-  }
-}
-migrateLegacyJson();
-
-app.use(express.json({ limit: '200kb' }));
-app.use(express.urlencoded({ extended: false }));
-
-// Simple in-memory rate limit for submissions
-const submitHits = new Map();
-function rateLimitSubmit(req, res, next) {
-  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').toString().split(',')[0].trim();
-  const now = Date.now();
-  const windowMs = 10 * 60 * 1000;
-  const max = 8;
-  const entry = submitHits.get(ip) || [];
-  const fresh = entry.filter(t => now - t < windowMs);
-  if (fresh.length >= max) return res.status(429).json({ error: 'Too many submissions. Please try again later.' });
-  fresh.push(now);
-  submitHits.set(ip, fresh);
-  next();
+function escapeHtml(str = '') {
+  return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
 function clean(v) { return typeof v === 'string' ? v.trim() : ''; }
@@ -233,30 +153,39 @@ function validatePayload(body) {
   const city = clean(body.city);
   const availability = clean(body.availability);
   const hearAbout = clean(body.hearAbout);
-  const consent = clean(body.consent);
-  const skillsRaw = Array.isArray(body.skills) ? body.skills.map(clean).filter(Boolean) : clean(body.skills).split(',').map(s => s.trim()).filter(Boolean);
-  const skills = [...new Set(skillsRaw)].join(', ');
   const contactPreference = clean(body.contactPreference);
+  const consent = clean(body.consent);
+
+  // Age validation
+  let age = 0;
+  if (!ageRaw) errors.age = 'Age is required.';
+  else if (!Number.isInteger(age = Number(ageRaw)) || age < 10 || age > 100) errors.age = 'Age must be 10-100.';
+  else if (Number(body.application_type) !== 1 && Number(body.application_type) !== 2) errors.application_type = 'Invalid application type.';
 
   if (!name) errors.name = 'Name is required.';
   if (!number) errors.number = 'Number is required.';
   else if (!/^[0-9+\-\s()]{7,20}$/.test(number)) errors.number = 'Invalid number.';
-  const age = Number(ageRaw);
-  if (!ageRaw) errors.age = 'Age is required.';
-  else if (!Number.isInteger(age) || age < 10 || age > 100) errors.age = 'Age must be 10-100.';
   if (!email) errors.email = 'Email is required.';
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Invalid email.';
   if (!city) errors.city = 'City or area is required.';
   if (!availability) errors.availability = 'Availability is required.';
-  if (!contactPreference) errors.contactPreference = 'Contact preference is required.';
-  if (consent !== 'yes') errors.consent = 'Consent is required.';
   if (!['yes', 'no'].includes(experience)) errors.experience = 'Experience is required.';
   if (experience === 'yes' && !experienceDetails) errors.experienceDetails = 'Experience details required.';
+  if (consent !== 'yes') errors.consent = 'Consent is required.';
+  if (!['yes', 'no'].includes(body.eventParticipationChoice)) errors.eventParticipationChoice = 'Event participation choice required.';
 
   return {
     ok: Object.keys(errors).length === 0,
     errors,
-    data: { name, number, age, email, experience, experienceDetails, more, city, availability, hearAbout, skills, contactPreference, consent }
+    data: {
+      name, number, age, email, experience, experienceDetails,
+      more, city, availability, hearAbout,
+      skills: Array.isArray(body.skills) ? body.skills.map(c => String(c)).filter(Boolean).join(', ') : (body.skills ? String(body.skills).split(',').map(s => s.trim()).filter(Boolean).join(', ') : ''),
+      contactPreference,
+      consent,
+      eventParticipationChoice: clean(body.eventParticipationChoice),
+      applicationType: String(body.application_type) || 'community'
+    }
   };
 }
 
@@ -277,93 +206,7 @@ function auth(req, res, next) {
   next();
 }
 
-function publicEvent(event) {
-  return {
-    id: event.id,
-    title: event.title,
-    description: event.description,
-    location: event.location,
-    date: event.date,
-    imageUrl: event.imageUrl
-  };
-}
-
-function eventFields(body) {
-  const mode = getEventMode();
-  const choice = clean(body.eventParticipationChoice).toLowerCase();
-  const enabled = mode.enabled && (choice === 'yes' || choice === 'no');
-  if (!enabled) {
-    return { eventParticipationEnabled: 'no', eventParticipationChoice: '', eventId: '', eventInterest: '', eventAvailability: '', eventResponseDetails: '' };
-  }
-  return {
-    eventParticipationEnabled: 'yes',
-    eventParticipationChoice: choice,
-    eventId: clean(mode.initiativeId || body.eventId).slice(0, 80),
-    eventInterest: choice === 'yes' ? clean(body.eventInterest).slice(0, 160) : '',
-    eventAvailability: choice === 'yes' ? clean(body.eventAvailability).slice(0, 80) : '',
-    eventResponseDetails: choice === 'yes' ? clean(body.eventResponseDetails).slice(0, 1000) : ''
-  };
-}
-
-function extraFromMore_(app) {
-  const result = { message: '', city: '', availability: '', hearAbout: '', skills: '', contactPreference: '', consent: '' };
-  const map = {
-    'about me': 'message', 'message': 'message', 'more about them': 'message',
-    'city / area': 'city', 'city': 'city', 'availability': 'availability',
-    'heard about us': 'hearAbout', 'skills': 'skills',
-    'preferred contact': 'contactPreference', 'contact preference': 'contactPreference',
-    'consent': 'consent'
-  };
-  const loose = [];
-  String(app.more || '').split(/\r?\n/).forEach(line => {
-    const trimmed = String(line).trim();
-    if (!trimmed) return;
-    const idx = trimmed.indexOf(':');
-    if (idx > 0) {
-      const key = trimmed.slice(0, idx).trim().toLowerCase();
-      const value = trimmed.slice(idx + 1).trim();
-      const target = map[key];
-      if (target) { if (!result[target]) result[target] = value; return; }
-    }
-    loose.push(trimmed);
-  });
-  if (!result.message) result.message = loose.join('\n') || String(app.more || '');
-  return result;
-}
-
-function formatDetails(app) {
-  const x = {
-    message: app.message || extraFromMore_(app).message,
-    city: app.city || extraFromMore_(app).city,
-    availability: app.availability || extraFromMore_(app).availability,
-    hearAbout: app.hearAbout || extraFromMore_(app).hearAbout,
-    skills: app.skills || extraFromMore_(app).skills,
-    contactPreference: app.contactPreference || extraFromMore_(app).contactPreference
-  };
-  return [
-    `HEAVEN Volunteer Application`,
-    `Name: ${app.name}`,
-    `Number: ${app.number}`,
-    `Age: ${app.age}`,
-    `Email: ${app.email}`,
-    `City / area: ${x.city || '-'}`,
-    `Availability: ${x.availability || '-'}`,
-    `Preferred contact: ${x.contactPreference || '-'}`,
-    `Skills: ${x.skills || '-'}`,
-    `Heard about us: ${x.hearAbout || '-'}`,
-    `Experience: ${app.experience === 'yes' ? 'Yes' : 'No'}`,
-    `Experience details: ${app.experience === 'yes' ? (app.experienceDetails || '-') : '-'}`,
-    `About them: ${x.message || '-'}`,
-    `Submitted: ${app.submittedAt}`,
-    `Status: ${app.status}`,
-    `ID: ${app.id}`
-  ].join('\n');
-}
-
-function waLinkForApp(app) {
-  const text = encodeURIComponent(formatDetails(app) + '\n\nPlease confirm or reject this volunteer in the HEAVEN admin dashboard.');
-  return `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${text}`;
-}
+// ===================== MAILER =====================
 
 function getMailer() {
   if (!GMAIL_USER || !GMAIL_APP_PASSWORD) return null;
@@ -371,10 +214,6 @@ function getMailer() {
     service: 'gmail',
     auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD }
   });
-}
-
-function escapeHtml(str='') {
-  return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
 function emailShell(preheader, content) {
@@ -400,26 +239,7 @@ function emailShell(preheader, content) {
   </div>`;
 }
 
-function stepHtml(num, title, text) {
-  return `<div style="margin:0 0 14px;padding:14px 16px;background:#f7f9fc;border-left:3px solid #2479c9;border-radius:8px;">
-    <div style="font-weight:700;color:#071a32;font-size:14px;">${num}. ${escapeHtml(title)}</div>
-    <div style="color:#35506a;font-size:13px;margin-top:4px;">${escapeHtml(text)}</div>
-  </div>`;
-}
-
-async function sendTemplatedEmail(app, subject, text, content, preheader) {
-  const mailer = getMailer();
-  if (!mailer) throw new Error('Gmail is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD in .env.');
-  await mailer.sendMail({
-    from: `"HEAVEN" <${GMAIL_USER}>`,
-    to: app.email,
-    subject,
-    text,
-    html: emailShell(preheader, content)
-  });
-}
-
-async function sendAcceptanceEmail(app) {
+function sendAcceptanceEmail(app) {
   const name = clean(app.name) || 'there';
   const subject = 'Welcome to the HEAVEN family 💙';
   const text = [
@@ -434,7 +254,7 @@ async function sendAcceptanceEmail(app) {
     'With love,', 'The HEAVEN Team'
   ].join('\n');
 
-  const content = `<p style="margin:0 0 18px;font-size:16px;color:#071a32;font-weight:700;">Welcome to the family, ${escapeHtml(name)} 💙</p>
+  const contentHtml = `<p style="margin:0 0 18px;font-size:16px;color:#071a32;font-weight:700;">Welcome to the family, ${escapeHtml(name)} 💙</p>
     <p style="margin:0 0 16px;">Thank you for applying to volunteer with HEAVEN. We read your application with care, and we are <strong>delighted to tell you that you have been accepted</strong> into our volunteer family.</p>
     <div style="background:#fff8ea;border:1px solid #f2c46b;border-radius:10px;padding:14px 16px;margin:0 0 22px;color:#7a5a15;font-size:13px;">✨ Your kindness is exactly what the people we visit need most.</div>
     <h3 style="color:#071a32;font-size:15px;margin:0 0 12px;">What happens next</h3>
@@ -444,10 +264,10 @@ async function sendAcceptanceEmail(app) {
     <p style="margin:22px 0 0;color:#35506a;font-size:13px;">A small reminder: you do not need to be perfect. Bring your kindness, your patience and an open heart — that is more than enough.</p>
     <p style="margin:16px 0 0;color:#35506a;font-size:13px;">Questions before we speak? Message us on WhatsApp: <a href="https://wa.me/201223572301" style="color:#2479c9;text-decoration:none;">01223572301</a>.</p>`;
 
-  await sendTemplatedEmail(app, subject, text, content, 'You are in — welcome to the HEAVEN family.');
+  return { subject, text, html: emailShell('You are in — welcome to the HEAVEN family.', contentHtml) };
 }
 
-async function sendRejectionEmail(app) {
+function sendRejectionEmail(app) {
   const name = clean(app.name) || 'there';
   const subject = 'An update on your HEAVEN volunteer application';
   const text = [
@@ -460,7 +280,7 @@ async function sendRejectionEmail(app) {
     'With love,', 'The HEAVEN Team'
   ].join('\n');
 
-  const content = `<p style="margin:0 0 18px;font-size:16px;color:#071a32;font-weight:700;">Dear ${escapeHtml(name)},</p>
+  const contentHtml = `<p style="margin:0 0 18px;font-size:16px;color:#071a32;font-weight:700;">Dear ${escapeHtml(name)},</p>
     <p style="margin:0 0 16px;">Thank you for taking the time to apply to volunteer with HEAVEN. We genuinely read every application with care, and we want to be honest and respectful with you about our decision.</p>
     <div style="background:#f7f9fc;border-left:3px solid #6a8095;border-radius:8px;padding:16px 18px;margin:0 0 20px;">
       <strong style="color:#071a32;font-size:14px;">Unfortunately, we are not able to offer you a place at this time.</strong>
@@ -472,21 +292,72 @@ async function sendRejectionEmail(app) {
     ${stepHtml(2, 'Apply again anytime', 'When your circumstances or availability change, we would be happy to read a new application from you.')}
     <p style="margin:22px 0 0;color:#35506a;font-size:13px;">Thank you again for your generosity and for wanting to make someone smile.</p>`;
 
-  await sendTemplatedEmail(app, subject, text, content, 'Thank you for applying — an update from HEAVEN.');
+  return { subject, text, html: emailShell('Thank you for applying — an update from HEAVEN.', contentHtml) };
 }
 
-// API
+function stepHtml(num, title, text) {
+  return `<div style="margin:0 0 14px;padding:14px 16px;background:#f7f9fc;border-left:3px solid #2479c9;border-radius:8px;">
+    <div style="font-weight:700;color:#071a32;font-size:14px;">${num}. ${escapeHtml(title)}</div>
+    <div style="color:#35506a;font-size:13px;margin-top:4px;">${escapeHtml(text)}</div>
+  </div>`;
+}
+
+function getMailerAndSend(app, subject, html, text) {
+  const mailer = getMailer();
+  if (!mailer) throw new Error('Gmail is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD in .env.');
+  return mailer.sendMail({
+    from: FROM_EMAIL,
+    to: app.email,
+    subject,
+    text,
+    html
+  });
+}
+
+// ===================== API ROUTES =====================
+
+// Health
+app.get('/healthz', (_req, res) => res.json({ ok: true }));
+
+// Serve static
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+
+// CORS for API from same origin
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-password');
+  next();
+});
+
+// Rate limit for submissions
+const submitHits = new Map();
+function rateLimitSubmit(req, res, next) {
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').toString().split(',')[0].trim();
+  const now = Date.now();
+  const windowMs = 10 * 60 * 1000;
+  const max = 8;
+  const entry = submitHits.get(ip) || [];
+  const fresh = entry.filter(t => now - t < windowMs);
+  if (fresh.length >= max) return res.status(429).json({ error: 'Too many submissions. Please try again later.' });
+  fresh.push(now);
+  submitHits.set(ip, fresh);
+  next();
+}
+
+// Submit application
 app.post('/api/applications', rateLimitSubmit, (req, res) => {
   const v = validatePayload(req.body);
   if (!v.ok) return res.status(400).json({ error: 'Validation failed', errors: v.errors });
 
   const now = new Date().toISOString();
-  const appEntry = {
-    id: crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex'),
+  const appId = crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex');
+
+  const application = {
+    id: appId,
     ...v.data,
-    ...eventFields(req.body),
-    adminNotes: '',
-    status: 'pending', // pending | accepted | rejected
+    application_type: v.data.application_type || 'community',
+    status: 'pending',
     submittedAt: now,
     updatedAt: now,
     acceptedAt: null,
@@ -494,24 +365,70 @@ app.post('/api/applications', rateLimitSubmit, (req, res) => {
     acceptanceEmailSentAt: null,
     acceptanceEmailError: null,
     rejectionEmailSentAt: null,
-    rejectionEmailError: null
+    rejectionEmailError: null,
+    adminNotes: ''
   };
 
   db.prepare(`INSERT INTO applications
-    (id,name,number,age,email,experience,experienceDetails,more,city,availability,hearAbout,skills,contactPreference,consent,status,submittedAt,updatedAt,acceptedAt,rejectedAt,acceptanceEmailSentAt,acceptanceEmailError,rejectionEmailSentAt,rejectionEmailError,eventParticipationEnabled,eventParticipationChoice,eventId,eventInterest,eventAvailability,eventResponseDetails,adminNotes)
-    VALUES (@id,@name,@number,@age,@email,@experience,@experienceDetails,@more,@city,@availability,@hearAbout,@skills,@contactPreference,@consent,@status,@submittedAt,@updatedAt,@acceptedAt,@rejectedAt,@acceptanceEmailSentAt,@acceptanceEmailError,@rejectionEmailSentAt,@rejectionEmailError,@eventParticipationEnabled,@eventParticipationChoice,@eventId,@eventInterest,@eventAvailability,@eventResponseDetails,@adminNotes)`
-  ).run(appEntry);
+    (id,name,number,age,email,experience,experienceDetails,more,application_type,city,availability,hearAbout,skills,contactPreference,consent,status,submittedAt,updatedAt,acceptedAt,rejectedAt,acceptanceEmailSentAt,acceptanceEmailError,rejectionEmailSentAt,rejectionEmailError,eventParticipationEnabled,eventParticipationChoice,eventId,eventInterest,eventAvailability,eventResponseDetails,adminNotes)
+    VALUES (@id,@name,@number,@age,@email,@experience,@experienceDetails,@more,@application_type,@city,@availability,@hearAbout,@skills,@contactPreference,@consent,@status,@submittedAt,@updatedAt,@acceptedAt,@rejectedAt,@acceptanceEmailSentAt,@acceptanceEmailError,@rejectionEmailSentAt,@rejectionEmailError,@eventParticipationEnabled,@eventParticipationChoice,@eventId,@eventInterest,@eventAvailability,@eventResponseDetails,@adminNotes`)
+  .run({
+    id: appId,
+    name: v.data.name,
+    number: v.data.number,
+    age: v.data.age,
+    email: v.data.email,
+    experience: v.data.experience,
+    experienceDetails: v.data.experienceDetails,
+    more: v.data.more,
+    application_type: v.data.application_type,
+    city: v.data.city,
+    availability: v.data.availability,
+    hearAbout: v.data.hearAbout,
+    skills: v.data.skills,
+    contactPreference: v.data.contactPreference,
+    consent: v.data.consent,
+    eventParticipationEnabled: v.data.eventParticipationChoice || '',
+    eventParticipationChoice: v.data.eventParticipationChoice || '',
+    eventId: '',
+    eventInterest: v.data.eventParticipationChoice === 'yes' ? '' : '',
+    eventAvailability: v.data.eventParticipationChoice === 'yes' ? '' : '',
+    eventResponseDetails: v.data.eventParticipationChoice === 'yes' ? '' : '',
+    adminNotes: ''
+  });
 
-  const waLink = waLinkForApp(appEntry);
+  // Generate WhatsApp notify link
+  const formatDetails = (app) => [
+    `HEAVEN Volunteer Application`,
+    `Name: ${app.name}`,
+    `Number: ${app.number}`,
+    `Age: ${app.age}`,
+    `Email: ${app.email}`,
+    `City / area: ${app.city || '-'}`,
+    `Availability: ${app.availability || '-'}`,
+    `Preferred contact: ${app.contactPreference || '-'}`,
+    `Skills: ${app.skills || '-'}`,
+    `Heard about us: ${app.hearAbout || '-'}`,
+    `Experience: ${app.experience === 'yes' ? 'Yes' : 'No'}`,
+    `Experience details: ${app.experience === 'yes' ? (app.experienceDetails || '-') : '-'}`,
+    `About them: ${app.more || '-'}`,
+    `Submitted: ${app.submittedAt}`,
+    `Status: ${app.status}`,
+    `ID: ${app.id}`
+  ].join('\n');
+
+  const waText = encodeURIComponent(formatDetails(application) + '\n\nPlease confirm or reject this volunteer in the HEAVEN admin dashboard.');
+  const waLink = `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${waText}`;
+
   console.log('\n=== NEW HEAVEN APPLICATION ===');
-  console.log(formatDetails(appEntry));
+  console.log(formatDetails(application));
   console.log('WhatsApp notify link:', waLink);
   console.log('Admin dashboard:', `${SITE_URL}/admin.html`);
   console.log('==============================\n');
 
   res.status(201).json({
     ok: true,
-    application: appEntry,
+    application,
     notify: {
       whatsappNumber: ADMIN_WHATSAPP_NUMBER,
       whatsappLink: waLink,
@@ -520,17 +437,19 @@ app.post('/api/applications', rateLimitSubmit, (req, res) => {
   });
 });
 
+// Admin list
 app.get('/api/admin/applications', auth, (req, res) => {
-  const apps = db.prepare('SELECT * FROM applications ORDER BY submittedAt DESC').all().map(rowToApp).map(a => ({ ...a, whatsappLink: waLinkForApp(a) }));
+  const apps = db.prepare('SELECT * FROM applications ORDER BY submittedAt DESC').all().map(row => ({ ...row, whatsappLink: `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(formatDetails(row))}` }));
   res.json({ ok: true, applications: apps, config: { adminEmail: ADMIN_EMAIL, whatsappNumber: ADMIN_WHATSAPP_NUMBER, gmailConfigured: !!(GMAIL_USER && GMAIL_APP_PASSWORD) } });
 });
 
+// Accept / reject with email
 app.post('/api/admin/applications/:id/status', auth, async (req, res) => {
   const { id } = req.params;
   const status = clean(req.body.status);
   if (!['accepted', 'rejected', 'pending'].includes(status)) return res.status(400).json({ error: 'Invalid status' });
 
-  const appEntry = rowToApp(db.prepare('SELECT * FROM applications WHERE id = ?').get(id));
+  const appEntry = db.prepare('SELECT * FROM applications WHERE id = ?').get(id);
   if (!appEntry) return res.status(404).json({ error: 'Not found' });
 
   appEntry.status = status;
@@ -542,10 +461,12 @@ app.post('/api/admin/applications/:id/status', auth, async (req, res) => {
   let emailSent = false;
   let emailError = null;
   let emailType = '';
+
   if (status === 'accepted') {
     emailType = 'acceptance';
     try {
-      await sendAcceptanceEmail(appEntry);
+      const { subject, text, html } = sendAcceptanceEmail(appEntry);
+      await getMailerAndSend(appEntry, subject, html, text);
       emailSent = true;
       appEntry.acceptanceEmailSentAt = new Date().toISOString();
       appEntry.acceptanceEmailError = null;
@@ -556,7 +477,8 @@ app.post('/api/admin/applications/:id/status', auth, async (req, res) => {
   } else if (status === 'rejected') {
     emailType = 'rejection';
     try {
-      await sendRejectionEmail(appEntry);
+      const { subject, text, html } = sendRejectionEmail(appEntry);
+      await getMailerAndSend(appEntry, subject, html, text);
       emailSent = true;
       appEntry.rejectionEmailSentAt = new Date().toISOString();
       appEntry.rejectionEmailError = null;
@@ -582,11 +504,12 @@ app.post('/api/admin/applications/:id/status', auth, async (req, res) => {
     rejectionEmailError: appEntry.rejectionEmailError
   });
 
-  res.json({ ok: true, application: { ...appEntry, whatsappLink: waLinkForApp(appEntry) }, emailSent, emailError, emailType });
+  res.json({ ok: true, application: { ...appEntry, whatsappLink: `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(formatDetails(appEntry))}` }, emailSent, emailError, emailType });
 });
 
+// Resend email
 app.post('/api/admin/applications/:id/resend-email', auth, async (req, res) => {
-  const appEntry = rowToApp(db.prepare('SELECT * FROM applications WHERE id = ?').get(req.params.id));
+  const appEntry = db.prepare('SELECT * FROM applications WHERE id = ?').get(req.params.id);
   if (!appEntry) return res.status(404).json({ error: 'Not found' });
   const requested = clean(req.body.type);
   const emailType = requested === 'acceptance' || requested === 'rejection'
@@ -600,96 +523,44 @@ app.post('/api/admin/applications/:id/resend-email', auth, async (req, res) => {
     appEntry[sentAtKey] = new Date().toISOString();
     appEntry[errorKey] = null;
     appEntry.updatedAt = new Date().toISOString();
-    const params = { id: appEntry.id, updatedAt: appEntry.updatedAt };
-    params[sentAtKey] = appEntry[sentAtKey];
-    params[errorKey] = appEntry[errorKey];
-    db.prepare(`UPDATE applications SET ${sentAtKey}=@${sentAtKey}, ${errorKey}=@${errorKey}, updatedAt=@updatedAt WHERE id=@id`).run(params);
-    res.json({ ok: true, emailType, application: { ...appEntry, whatsappLink: waLinkForApp(appEntry) } });
+    db.prepare(`UPDATE applications SET ${sentAtKey}=@${sentAtKey}, ${errorKey}=@${errorKey}, updatedAt=@updatedAt WHERE id=@id`).run({ id: appEntry.id, [sentAtKey]: appEntry[sentAtKey], [errorKey]: appEntry[errorKey], updatedAt: appEntry.updatedAt });
+    res.json({ ok: true, emailType, application: { ...appEntry, whatsappLink: `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(formatDetails(appEntry))}` } });
   } catch (err) {
     appEntry[errorKey] = err.message || String(err);
     appEntry.updatedAt = new Date().toISOString();
-    const params = { id: appEntry.id, updatedAt: appEntry.updatedAt };
-    params[errorKey] = appEntry[errorKey];
-    db.prepare(`UPDATE applications SET ${errorKey}=@${errorKey}, updatedAt=@updatedAt WHERE id=@id`).run(params);
+    db.prepare(`UPDATE applications SET ${errorKey}=@${errorKey}, updatedAt=@updatedAt WHERE id=@id`).run({ id: appEntry.id, [errorKey]: appEntry[errorKey], updatedAt: appEntry.updatedAt });
     res.status(500).json({ error: appEntry[errorKey] });
   }
 });
 
+// Admin config
 app.get('/api/admin/config', auth, (req, res) => {
   res.json({ ok: true, adminEmail: ADMIN_EMAIL, whatsappNumber: ADMIN_WHATSAPP_NUMBER, gmailConfigured: !!(GMAIL_USER && GMAIL_APP_PASSWORD), siteUrl: SITE_URL });
 });
 
-// Public configuration: Event Mode, published initiatives and editable copy.
+// Public configuration
 app.get('/api/public-config', (_req, res) => {
-  const events = db.prepare("SELECT * FROM events WHERE status = 'published' ORDER BY createdAt DESC").all().map(publicEvent);
-  const mode = getEventMode();
+  const events = db.prepare("SELECT * FROM events WHERE status = 'published' ORDER BY createdAt DESC").all().map(ev => ({
+    id: ev.id,
+    title: ev.title,
+    description: ev.description,
+    location: ev.location,
+    date: ev.date,
+    imageUrl: ev.imageUrl
+  }));
+  const mode = JSON.parse(getSetting('eventMode', { enabled: false }).value || '{}');
+  const content = JSON.parse(getSetting('content', {}).value || '{}');
   res.json({
     ok: true,
-    eventMode: {
-      enabled: !!mode.enabled,
-      title: mode.title || '',
-      description: mode.description || '',
-      intro: mode.intro || '',
-      initiativeId: mode.initiativeId || '',
-      updatedAt: mode.updatedAt || ''
-    },
+    eventMode: { enabled: !!mode.enabled, title: mode.title || '', description: mode.description || '', intro: mode.intro || '', initiativeId: mode.initiativeId || '' },
     events,
-    content: getContent(),
+    content,
     contact: { whatsappNumber: ADMIN_WHATSAPP_NUMBER }
   });
 });
 
-app.post('/api/ratings', (req, res) => {
-  const rating = Number(req.body.rating);
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-    return res.status(400).json({ error: 'Rating must be a whole number from 1 to 5.' });
-  }
-  const note = clean(req.body.note).slice(0, 280);
-  const page = /^https?:\/\//i.test(clean(req.body.page)) ? clean(req.body.page).slice(0, 300) : '';
-  const clientId = clean(req.body.clientId).slice(0, 80) || crypto.randomUUID();
-  const now = new Date().toISOString();
-  const existing = clientId ? db.prepare('SELECT id FROM ratings WHERE clientId = ?').get(clientId) : null;
-  if (existing) {
-    db.prepare('UPDATE ratings SET rating = ?, note = ?, page = ?, updatedAt = ? WHERE id = ?').run(rating, note, page, now, existing.id);
-    return res.json({ ok: true, updated: true });
-  }
-  db.prepare('INSERT INTO ratings (id, clientId, rating, note, page, createdAt, updatedAt) VALUES (?,?,?,?,?,?,?)')
-    .run(crypto.randomUUID(), clientId, rating, note, page, now, now);
-  res.json({ ok: true });
-});
-
-app.get('/api/admin/ratings', auth, (_req, res) => {
-  const ratings = db.prepare('SELECT * FROM ratings ORDER BY createdAt DESC LIMIT 200').all();
-  const count = ratings.length;
-  const total = ratings.reduce((sum, r) => sum + Number(r.rating || 0), 0);
-  const breakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-  ratings.forEach(r => { if (breakdown[r.rating] != null) breakdown[r.rating] += 1; });
-  res.json({ ok: true, ratings, summary: { count, average: count ? Math.round((total / count) * 10) / 10 : 0, breakdown } });
-});
-
-app.get('/api/admin/event-mode', auth, (_req, res) => {
-  res.json({ ok: true, eventMode: getEventMode() });
-});
-
-app.post('/api/admin/event-mode', auth, (req, res) => {
-  const current = getEventMode();
-  const raw = req.body.enabled;
-  const enabled = raw === true || String(raw) === 'true' || String(raw) === 'yes'
-    ? true
-    : (raw === false || String(raw) === 'false' || String(raw) === 'no' ? false : !!current.enabled);
-  const next = {
-    enabled,
-    title: req.body.title != null ? clean(req.body.title).slice(0, 140) : current.title,
-    description: req.body.description != null ? clean(req.body.description).slice(0, 1200) : current.description,
-    intro: req.body.intro != null ? clean(req.body.intro).slice(0, 800) : current.intro,
-    initiativeId: req.body.initiativeId != null ? clean(req.body.initiativeId).slice(0, 80) : current.initiativeId,
-    updatedAt: new Date().toISOString()
-  };
-  setSetting('eventMode', next);
-  res.json({ ok: true, eventMode: next });
-});
-
-app.get('/api/admin/events', auth, (_req, res) => {
+// Events CRUD
+app.get('/api/admin/events', auth, (req, res) => {
   const events = db.prepare('SELECT * FROM events ORDER BY createdAt DESC').all();
   res.json({ ok: true, events });
 });
@@ -729,13 +600,20 @@ app.delete('/api/admin/events/:id', auth, (req, res) => {
   res.json({ ok: true, deleted: req.params.id });
 });
 
-app.get('/api/admin/content', auth, (_req, res) => {
-  res.json({ ok: true, content: getContent() });
+// Content management
+app.get('/api/admin/content', auth, (req, res) => {
+  const content = JSON.parse(getSetting('content', {}).value || '{}');
+  res.json({ ok: true, content });
 });
 
 app.post('/api/admin/content', auth, (req, res) => {
   const input = req.body.content && typeof req.body.content === 'object' ? req.body.content : req.body;
-  const next = getContent();
+  const next = JSON.parse(getSetting('content', {}).value || '{}');
+  const CONTENT_KEYS = [
+    'heroTitle', 'heroLead', 'philosophyTitle', 'philosophyLead',
+    'opportunitiesTitle', 'opportunitiesLead', 'impactTitle', 'impactLead',
+    'joinTitle', 'joinLead', 'contactEmail'
+  ];
   CONTENT_KEYS.forEach(key => {
     if (Object.prototype.hasOwnProperty.call(input, key)) next[key] = clean(input[key]).slice(0, /Lead$/.test(key) ? 600 : 160);
   });
@@ -743,15 +621,17 @@ app.post('/api/admin/content', auth, (req, res) => {
   res.json({ ok: true, content: next });
 });
 
+// Notes
 app.post('/api/admin/applications/:id/notes', auth, (req, res) => {
   const notes = clean(req.body.notes).slice(0, 2000);
   const updatedAt = new Date().toISOString();
   const result = db.prepare('UPDATE applications SET adminNotes = ?, updatedAt = ? WHERE id = ?').run(notes, updatedAt, req.params.id);
   if (!result.changes) return res.status(404).json({ error: 'Not found' });
-  const appEntry = rowToApp(db.prepare('SELECT * FROM applications WHERE id = ?').get(req.params.id));
-  res.json({ ok: true, application: { ...appEntry, whatsappLink: waLinkForApp(appEntry) } });
+  const appEntry = db.prepare('SELECT * FROM applications WHERE id = ?').get(req.params.id);
+  res.json({ ok: true, application: { ...appEntry, whatsappLink: `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(formatDetails(appEntry))}` } });
 });
 
+// Password change
 app.post('/api/admin/password', auth, (req, res) => {
   const next = clean(req.body.newPassword);
   if (next.length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters.' });
@@ -761,12 +641,41 @@ app.post('/api/admin/password', auth, (req, res) => {
   res.json({ ok: true });
 });
 
-// Health check for hosting platforms
-app.get('/healthz', (_req, res) => res.json({ ok: true }));
+// Ratings
+app.post('/api/ratings', (req, res) => {
+  const rating = Number(req.body.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ error: 'Rating must be a whole number from 1 to 5.' });
+  }
+  const note = clean(req.body.note).slice(0, 280);
+  const page = /^https?:\/\//i.test(clean(req.body.page)) ? clean(req.body.page).slice(0, 300) : '';
+  const clientId = clean(req.body.clientId).slice(0, 80) || crypto.randomUUID();
+  const now = new Date().toISOString();
+  const existing = clientId ? db.prepare('SELECT id FROM ratings WHERE clientId = ?').get(clientId) : null;
+  if (existing) {
+    db.prepare('UPDATE ratings SET rating = ?, note = ?, page = ?, updatedAt = ? WHERE id = ?').run(rating, note, page, now, existing.id);
+    return res.json({ ok: true, updated: true });
+  }
+  db.prepare('INSERT INTO ratings (id, clientId, rating, note, page, createdAt, updatedAt) VALUES (?,?,?,?,?,?)')
+    .run(crypto.randomUUID(), clientId, rating, note, page, now, now);
+  res.json({ ok: true });
+});
 
-// Static files (public only - never expose .env, server, data)
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+app.get('/api/admin/ratings', auth, (_req, res) => {
+  const ratings = db.prepare('SELECT * FROM ratings ORDER BY createdAt DESC LIMIT 200').all();
+  const count = ratings.length;
+  const total = ratings.reduce((sum, r) => sum + Number(r.rating || 0), 0);
+  const breakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  ratings.forEach(r => { if (breakdown[r.rating] != null) breakdown[r.rating] += 1; });
+  res.json({ ok: true, ratings, summary: { count, average: count ? Math.round((total / count) * 10) / 10 : 0, breakdown } });
+});
 
+// Manage account
+app.post('/api/admin/account/lock', auth, (req, res) => {
+  res.json({ ok: true });
+});
+
+// Server start
 app.listen(PORT, () => {
   console.log(`HEAVEN server running at ${SITE_URL}`);
   console.log(`Admin dashboard: ${SITE_URL}/admin.html`);

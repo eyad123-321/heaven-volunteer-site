@@ -33,7 +33,9 @@
   const railLinks = rail ? Array.from(rail.querySelectorAll('a')) : [];
   const railSections = railLinks.map((link) => document.querySelector(link.getAttribute('href'))).filter(Boolean);
 
+  let frameRequest = 0;
   const updateFrame = () => {
+    frameRequest = 0;
     const y = window.scrollY;
     if (header) header.classList.toggle('scrolled', y > 24);
     if (progress) {
@@ -61,9 +63,13 @@
       rail.classList.toggle('on-dark', dark);
     }
   };
+  // Scroll work is batched into one frame and never runs twice per paint.
+  const requestFrame = () => {
+    if (!frameRequest) frameRequest = window.requestAnimationFrame(updateFrame);
+  };
   updateFrame();
-  window.addEventListener('scroll', updateFrame, { passive: true });
-  window.addEventListener('resize', updateFrame, { passive: true });
+  window.addEventListener('scroll', requestFrame, { passive: true });
+  window.addEventListener('resize', requestFrame, { passive: true });
 
   const menuToggle = $('menu-toggle');
   const siteNav = $('site-nav');

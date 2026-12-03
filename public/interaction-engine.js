@@ -10,10 +10,26 @@ export function initInteractions() {
 
   const glow = document.getElementById('cursor-glow');
   if (glow && finePointer && !reduced) {
+    const light = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    const target = { x: light.x, y: light.y };
+    let glowFrame = 0;
+
+    const step = () => {
+      glowFrame = 0;
+      light.x += (target.x - light.x) * 0.14;
+      light.y += (target.y - light.y) * 0.14;
+      glow.style.setProperty('--glow-x', light.x.toFixed(1) + 'px');
+      glow.style.setProperty('--glow-y', light.y.toFixed(1) + 'px');
+      if (Math.abs(target.x - light.x) > 0.4 || Math.abs(target.y - light.y) > 0.4) {
+        glowFrame = window.requestAnimationFrame(step);
+      }
+    };
+
     window.addEventListener('pointermove', (event) => {
-      document.documentElement.style.setProperty('--glow-x', event.clientX + 'px');
-      document.documentElement.style.setProperty('--glow-y', event.clientY + 'px');
+      target.x = event.clientX;
+      target.y = event.clientY;
       glow.classList.add('is-visible');
+      if (!glowFrame) glowFrame = window.requestAnimationFrame(step);
     }, { passive: true });
     window.addEventListener('pointerout', (event) => {
       if (!event.relatedTarget) glow.classList.remove('is-visible');
@@ -31,7 +47,7 @@ export function initInteractions() {
         const { event, rect } = pending;
         const x = (event.clientX - rect.left) / rect.width - 0.5;
         const y = (event.clientY - rect.top) / rect.height - 0.5;
-        const strength = event.pointerType === 'touch' ? 3.5 : 7;
+        const strength = 6;
         card.style.setProperty('--ry', (x * strength).toFixed(2) + 'deg');
         card.style.setProperty('--rx', (-y * strength).toFixed(2) + 'deg');
         card.style.setProperty('--mx-p', ((x + 0.5) * 100).toFixed(1) + '%');
@@ -39,8 +55,9 @@ export function initInteractions() {
       };
 
       card.addEventListener('pointermove', (event) => {
-        if (event.pointerType === 'touch' && event.buttons === 0) return;
-        pending = { event: { clientX: event.clientX, clientY: event.clientY, pointerType: event.pointerType }, rect: card.getBoundingClientRect() };
+        // Touch drags are for scrolling, not for tilting a card in place.
+        if (event.pointerType !== 'mouse') return;
+        pending = { event: { clientX: event.clientX, clientY: event.clientY }, rect: card.getBoundingClientRect() };
         card.classList.add('is-tilting');
         if (!frame) frame = requestAnimationFrame(apply);
       }, { passive: true });
