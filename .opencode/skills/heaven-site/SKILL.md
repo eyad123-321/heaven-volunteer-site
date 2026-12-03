@@ -47,6 +47,7 @@ Legacy, no longer loaded by the current site: `public/heaven-world.js`, `public/
 - Keep the existing visual language: navy/ivory/champagne, liquid-glass surfaces, restrained motion, reduced-motion fallbacks.
 - Never put secrets in `config.js` or any public file; privileged checks belong on the backend.
 - No analytics, sharing widgets or unapproved integrations.
+- No framework migration. The `3d-liquid-ui` skill's React/Next.js/Tailwind/react-three-fiber stack does not apply here; take its material, shader, performance and contrast principles and implement them in the existing plain HTML/CSS/JS. Three.js is vendored at `public/vendor/three.module.min.js` if a 3D scene is genuinely wanted, but the current build does not load it.
 
 ## Registration and Event Mode
 
