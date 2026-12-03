@@ -156,6 +156,8 @@ All changes are **append-only**; existing records are never rewritten.
 - **Syntax:** `node --check` passed for `server.js`, `apps-script/Code.gs`, `script.js`, `admin.js`, `story-engine.js`, `rating-engine.js`, `scroll-engine.js`, `background-engine.js`, `interaction-engine.js`.
 - **Lighthouse:** public home, privacy, terms and admin each scored **100 Accessibility / 100 Best Practices / 100 SEO** after the glass and logo changes.
 - **Responsive:** no horizontal scrolling at 320, 360, 390, 414, 480, 768, 1024 or 1440 px on the public site; all nine admin views had no horizontal scroll at 320, 390 and 768 px.
+- **Encoding:** public HTML now ships as clean UTF-8 without a BOM; titles, em dashes, stars/arrows, the ticker glyphs and the WhatsApp icon render correctly (checked in Chromium, no replacement characters).
+- **Live deployment:** the pushed `docs/` build serves the new home, admin, privacy, terms, logo, sitemap and robots files from GitHub Pages; the live home Lighthouse run returns 100 Accessibility / 100 Best Practices / 100 SEO.
 - **Functionality:** rating dialog opens with 5 stars default and closes with Escape; five-step form advances and blocks empty steps; Event Mode OFF hides the event section, ON shows it; event card glass renders; admin Event Mode save and initiative creation work against the local backend.
 - **Parity:** every file in `public/` is byte-identical (SHA-256) to its `docs/` counterpart; `docs/.nojekyll` and the plan document are preserved.
 
