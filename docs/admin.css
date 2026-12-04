@@ -19,7 +19,7 @@
   --line: rgba(16, 36, 61, 0.12);
   --line-strong: rgba(16, 36, 61, 0.2);
   --line-light: rgba(247, 243, 236, 0.14);
-  --success: #1f6b52;
+  --success: #1f5f8b;
   --danger: #b45545;
   --warning: #80683f;
   --radius-xl: 26px;
@@ -287,11 +287,11 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .admin-btn-danger:hover { background: rgba(180, 85, 69, 0.15); }
 .admin-btn-ok {
-  background: rgba(31, 107, 82, 0.09);
+  background: rgba(31, 95, 139, 0.09);
   color: var(--success);
-  border-color: rgba(31, 107, 82, 0.3);
+  border-color: rgba(31, 95, 139, 0.3);
 }
-.admin-btn-ok:hover { background: rgba(31, 107, 82, 0.15); }
+.admin-btn-ok:hover { background: rgba(31, 95, 139, 0.15); }
 .admin-btn-block { width: 100%; }
 .admin-btn-mini { min-height: 32px; padding: 0.35rem 0.75rem; font-size: 0.68rem; }
 
@@ -310,11 +310,11 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   box-shadow: 0 0 0 3px rgba(119, 123, 132, 0.14);
 }
 .connection.online { color: var(--success); }
-.connection.online i { background: var(--success); box-shadow: 0 0 0 3px rgba(31, 107, 82, 0.14); }
+.connection.online i { background: var(--success); box-shadow: 0 0 0 3px rgba(31, 95, 139, 0.14); }
 .connection.offline { color: var(--danger); }
 .connection.offline i { background: var(--danger); box-shadow: 0 0 0 3px rgba(180, 85, 69, 0.14); }
 .sidebar-status .connection { color: rgba(247, 243, 236, 0.6); }
-.sidebar-status .connection.online { color: #8fd0b8; }
+.sidebar-status .connection.online { color: #e6d7b8; }
 .sidebar-status .connection.offline { color: #e3a094; }
 
 .password-wrap { position: relative; }
@@ -782,7 +782,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   border-radius: 50%;
   background: currentColor;
 }
-.mode-badge.is-on { background: rgba(31, 107, 82, 0.1); color: var(--success); }
+.mode-badge.is-on { background: rgba(31, 95, 139, 0.1); color: var(--success); }
 .mode-badge.is-off { background: rgba(119, 123, 132, 0.12); color: var(--muted); }
 .mode-badge.is-loading { background: var(--champagne-soft); color: var(--warning); }
 .mode-copy { min-height: 3.2em; font-size: 0.8rem; color: var(--muted); line-height: 1.65; margin-bottom: 1rem; }
@@ -932,7 +932,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   white-space: nowrap;
 }
 .reg-chip.is-strong { background: var(--champagne-soft); border-color: rgba(198, 173, 131, 0.34); color: var(--warning); }
-.reg-chip.is-initiative { background: rgba(31, 107, 82, 0.09); border-color: rgba(31, 107, 82, 0.24); color: var(--success); }
+.reg-chip.is-initiative { background: rgba(31, 95, 139, 0.09); border-color: rgba(31, 95, 139, 0.24); color: var(--success); }
 
 .status {
   display: inline-flex;
@@ -948,7 +948,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .status::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .status-pending { background: rgba(154, 127, 82, 0.12); color: var(--warning); }
-.status-accepted { background: rgba(31, 107, 82, 0.1); color: var(--success); }
+.status-accepted { background: rgba(31, 95, 139, 0.1); color: var(--success); }
 .status-rejected { background: rgba(180, 85, 69, 0.1); color: var(--danger); }
 
 .reg-open {
@@ -1102,7 +1102,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .notes-field textarea:focus { outline: none; border-color: var(--champagne); box-shadow: 0 0 0 4px rgba(198, 173, 131, 0.14); }
 .email-note { margin-top: 0.6rem; padding: 0.5rem 0.7rem; border-radius: var(--radius-sm); font-size: 0.7rem; background: var(--ivory); color: var(--muted); }
-.email-note.ok { background: rgba(31, 107, 82, 0.08); color: var(--success); }
+.email-note.ok { background: rgba(31, 95, 139, 0.08); color: var(--success); }
 .email-note.bad { background: rgba(180, 85, 69, 0.08); color: var(--danger); }
 
 /* ============================================================
@@ -1215,7 +1215,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.event-status.published { background: rgba(31, 107, 82, 0.1); color: var(--success); }
+.event-status.published { background: rgba(31, 95, 139, 0.1); color: var(--success); }
 .event-status.draft { background: rgba(154, 127, 82, 0.12); color: var(--warning); }
 .event-status.archived { background: rgba(119, 123, 132, 0.12); color: var(--muted); }
 
