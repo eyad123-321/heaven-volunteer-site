@@ -21,6 +21,7 @@
   <link rel="sitemap" href="sitemap.xml" type="application/xml" title="Sitemap">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
   <link rel="stylesheet" href="styles.css?v=20261204-heaven-redesign">
+  <link rel="stylesheet" href="experience.css?v=20261204-full-reset-r5">
   <script>document.documentElement.classList.add('js');</script>
   <script type="application/ld+json">
     {
@@ -43,28 +44,9 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <canvas class="ambient-canvas" id="ambient-canvas" aria-hidden="true"></canvas>
-  <div class="ambient-depth" aria-hidden="true">
-    <span class="depth-one"></span>
-    <span class="depth-two"></span>
-  </div>
   <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
-  <div class="cursor-glow" id="cursor-glow" aria-hidden="true"></div>
 
-  <nav class="section-rail" id="section-rail" aria-label="Page sections">
-    <span class="section-rail-line" aria-hidden="true"></span>
-    <a href="#home" data-rail="home" aria-current="location"><i>01</i><span>Home</span></a>
-    <a href="#philosophy" data-rail="philosophy"><i>02</i><span>Philosophy</span></a>
-    <a href="#about" data-rail="about"><i>03</i><span>Who we are</span></a>
-    <a href="#community" data-rail="community"><i>04</i><span>Community</span></a>
-    <a href="#journey" data-rail="journey"><i>05</i><span>Journey</span></a>
-    <a href="#opportunities" data-rail="opportunities"><i>06</i><span>Opportunities</span></a>
-    <a href="#impact" data-rail="impact"><i>07</i><span>Impact</span></a>
-    <a href="#events" data-rail="events"><i>08</i><span>Events</span></a>
-    <a href="#join" data-rail="join"><i>09</i><span>Join</span></a>
-  </nav>
-
-  <header class="site-header on-dark" id="site-header">
+  <header class="site-header" id="site-header">
     <a class="brand" href="#home">
       <img src="assets/logo.jpg" alt="" class="brand-mark" width="800" height="800" decoding="async">
       <span class="brand-text">
@@ -79,21 +61,15 @@
 
     <nav class="site-nav" id="site-nav" aria-label="Main navigation">
       <a href="#home">Home</a>
-      <a href="#philosophy">Philosophy</a>
       <a href="#about">Who we are</a>
-      <a href="#community">Community</a>
-      <a href="#journey">Journey</a>
       <a href="#opportunities">Opportunities</a>
-      <a href="#impact">Impact</a>
       <a href="#events">Events</a>
       <a href="#join" class="nav-cta">Join Heaven</a>
     </nav>
   </header>
 
   <main id="main">
-    <!-- ============================================================
-         HERO — five scroll-linked stages
-         ============================================================ -->
+    <!-- A short, native-scroll introduction: the story advances with the visitor. -->
     <section class="hero" id="home" data-stage="0" data-bg="dark" aria-label="HEAVEN opening story">
       <div class="hero-stage" id="hero-stage">
         <div class="hero-atmosphere" aria-hidden="true">
@@ -112,64 +88,38 @@
 
         <div class="hero-content">
           <div class="hero-scene is-active" data-scene="0" data-stage-label="Beginning">
-            <p class="eyebrow"><span class="eyebrow-dot"></span>Beginning</p>
-            <h1 class="hero-title" data-content="heroTitle">A little <em>heaven</em> in days that need it most.</h1>
+            <p class="eyebrow"><span class="eyebrow-dot"></span>A community that shows up</p>
+            <h1 class="hero-title" data-content="heroTitle">Make room for <em>more good</em> in someone’s day.</h1>
             <p class="hero-lead" data-content="heroLead">
-              Young people, kind hearts and useful ideas — a volunteer community built around companionship, creativity and quiet, practical help.
+              HEAVEN brings caring people together to offer companionship, creative moments and practical support where it matters.
             </p>
             <div class="hero-actions">
-              <a href="#join" class="btn btn-primary magnetic">Become a volunteer</a>
-              <a href="#philosophy" class="btn btn-ghost-light magnetic">Discover our story</a>
+              <a href="#join" class="btn btn-primary">Find your place</a>
+              <a href="#opportunities" class="btn btn-ghost-light">Explore ways to help</a>
             </div>
-            <p class="hero-hint"><span class="hero-hint-line" aria-hidden="true"></span> Scroll to begin — the story moves with you.</p>
+            <p class="hero-hint"><span class="hero-hint-line" aria-hidden="true"></span> Scroll to see how it works</p>
           </div>
 
           <div class="hero-scene" data-scene="1" data-stage-label="Discover Yourself">
-            <p class="eyebrow"><span class="eyebrow-dot"></span>Discover yourself</p>
-            <h2 class="hero-title">You do not need to have it all figured out.</h2>
+            <p class="eyebrow"><span class="eyebrow-dot"></span>Bring what you have</p>
+            <h2 class="hero-title">There’s a place for your kind of care.</h2>
             <p class="hero-lead">
-              Maybe you are a student with an idea. Maybe you are good at listening, making, organising or simply showing up. Bring what you have. We will help you find where it belongs.
-            </p>
-            <ul class="hero-values" role="list">
-              <li><span>01</span>Kindness over perfection</li>
-              <li><span>02</span>Curiosity over certainty</li>
-              <li><span>03</span>Consistency over noise</li>
-            </ul>
-          </div>
-
-          <div class="hero-scene" data-scene="2" data-stage-label="Find Your Place">
-            <p class="eyebrow"><span class="eyebrow-dot"></span>Find your place</p>
-            <h2 class="hero-title">There is a place for your kind of care.</h2>
-            <p class="hero-lead">
-              Companionship, creative activities, listening, events, storytelling or small-business support — every role is real, and every role matters.
+              Listen, make, organise, tell stories or simply show up. We’ll help you find a thoughtful way to contribute.
             </p>
             <div class="hero-chips">
               <span>Companionship</span><span>Creative arts</span><span>Listening</span><span>Events</span><span>Storytelling</span><span>Small business</span>
             </div>
           </div>
 
-          <div class="hero-scene" data-scene="3" data-stage-label="Make an Impact">
-            <p class="eyebrow"><span class="eyebrow-dot"></span>Make an impact</p>
-            <h2 class="hero-title">Small moments change whole days.</h2>
+          <div class="hero-scene" data-scene="2" data-stage-label="Start with a conversation">
+            <p class="eyebrow"><span class="eyebrow-dot"></span>Your first step</p>
+            <h2 class="hero-title">Start with a conversation. Grow from there.</h2>
             <p class="hero-lead">
-              A conversation, a game, a song, a drawing, a useful introduction. Healing is not only medical. Sometimes it is someone sitting beside you, or a good idea finding the hands that can grow it.
-            </p>
-            <div class="hero-impact">
-              <div><strong>Companionship</strong><span>Presence before performance.</span></div>
-              <div><strong>Creativity</strong><span>Bringing colour to quiet rooms.</span></div>
-              <div><strong>Growth</strong><span>Helping small ideas take root.</span></div>
-            </div>
-          </div>
-
-          <div class="hero-scene" data-scene="4" data-stage-label="Enter Heaven">
-            <p class="eyebrow"><span class="eyebrow-dot"></span>Enter Heaven</p>
-            <h2 class="hero-title">Your story starts here.</h2>
-            <p class="hero-lead">
-              Tell us who you are, what you have done and what you would love to build. We read every application personally and contact you the way you choose.
+              Tell us what matters to you. The HEAVEN team reads every application and helps you find a role that feels right.
             </p>
             <div class="hero-actions">
-              <a href="#join" class="btn btn-primary magnetic">Join HEAVEN</a>
-              <a href="#community" class="btn btn-ghost-light magnetic">Meet the community</a>
+              <a href="#join" class="btn btn-primary">Start your application</a>
+              <a href="#journey" class="btn btn-ghost-light">See the steps</a>
             </div>
           </div>
         </div>
@@ -177,10 +127,8 @@
         <div class="hero-hud" aria-label="Opening story controls">
           <div class="hero-dots" role="group" aria-label="Jump to a story stage">
             <button class="hero-dot is-active" type="button" data-scene-dot="0" aria-label="Stage 1: Beginning" aria-current="true"></button>
-            <button class="hero-dot" type="button" data-scene-dot="1" aria-label="Stage 2: Discover yourself"></button>
-            <button class="hero-dot" type="button" data-scene-dot="2" aria-label="Stage 3: Find your place"></button>
-            <button class="hero-dot" type="button" data-scene-dot="3" aria-label="Stage 4: Make an impact"></button>
-            <button class="hero-dot" type="button" data-scene-dot="4" aria-label="Stage 5: Enter Heaven"></button>
+            <button class="hero-dot" type="button" data-scene-dot="1" aria-label="Stage 2: Find your kind of care"></button>
+            <button class="hero-dot" type="button" data-scene-dot="2" aria-label="Stage 3: Start with a conversation"></button>
           </div>
           <div class="hero-stage-readout" aria-live="polite">
             <span id="hero-stage-index">01</span>
@@ -191,13 +139,6 @@
         </div>
       </div>
     </section>
-
-    <div class="ticker" aria-hidden="true">
-      <div class="ticker-track">
-        <span>KINDNESS</span><i>✦</i><span>HOPE</span><i>✦</i><span>COMPANIONSHIP</span><i>✦</i><span>CREATIVITY</span><i>✦</i><span>GROWTH</span><i>✦</i>
-        <span>KINDNESS</span><i>✦</i><span>HOPE</span><i>✦</i><span>COMPANIONSHIP</span><i>✦</i><span>CREATIVITY</span><i>✦</i><span>GROWTH</span><i>✦</i>
-      </div>
-    </div>
 
     <!-- ============================================================
          PHILOSOPHY
@@ -828,14 +769,9 @@
     </div>
   </footer>
 
-  <a class="support-fab" href="https://wa.me/201223572301?text=Hello%20HEAVEN%20team%2C%20I%20have%20a%20question%20and%20would%20like%20some%20help." target="_blank" rel="noopener">
-    <span class="support-fab-icon" aria-hidden="true">💬</span>
-    <span class="support-fab-label">Need help? Chat with us<span class="sr-only"> on WhatsApp</span></span>
-  </a>
-
-  <!-- Floating action bar: quick actions within thumb reach -->
+  <!-- A compact, discoverable action bar; support and rating stay in the menu/footer. -->
   <nav class="action-bar" id="action-bar" aria-label="Quick actions">
-    <a class="action-btn" href="#home" data-action="top">
+    <a class="action-btn" href="#home" data-action="top" aria-label="Back to top">
       <span class="action-ico" aria-hidden="true">↑</span>
       <span class="action-txt">Top</span>
     </a>
@@ -846,14 +782,6 @@
     <a class="action-btn action-primary" href="#join">
       <span class="action-ico" aria-hidden="true">✦</span>
       <span class="action-txt">Join</span>
-    </a>
-    <button class="action-btn" type="button" id="action-rate" aria-haspopup="dialog" aria-controls="rating-layer">
-      <span class="action-ico" aria-hidden="true">★</span>
-      <span class="action-txt">Rate</span>
-    </button>
-    <a class="action-btn" href="https://wa.me/201223572301?text=Hello%20HEAVEN%20team%2C%20I%20have%20a%20question%20and%20would%20like%20some%20help." target="_blank" rel="noopener">
-      <span class="action-ico" aria-hidden="true">💬</span>
-      <span class="action-txt">Chat</span>
     </a>
   </nav>
 
@@ -961,7 +889,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" aria-hidden="true"></div>
   <script src="config.js"></script>
-  <script src="script.js?v=20261204-heaven-redesign"></script>
+  <script src="script.js?v=20261204-full-reset-r2"></script>
 </body>
 </html>
 

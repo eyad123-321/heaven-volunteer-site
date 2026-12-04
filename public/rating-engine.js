@@ -1,7 +1,6 @@
 /**
- * HEAVEN — a small rating prompt for visitors who stay a little while.
+ * HEAVEN — an optional rating form opened only when a visitor asks for it.
  *
- * The prompt appears after 45 seconds of actual visible time on the page.
  * Stars and the optional idea go straight to the Apps Script backend, which
  * stores them in the Ratings tab shown in the admin panel. No WhatsApp step.
  */
@@ -26,9 +25,6 @@ export function initRating() {
 
   const API = window.HEAVEN_API_URL || '';
   const KEY = 'heaven-site-rating-v1';
-  const SESSION_KEY = 'heaven-site-rating-shown';
-  const SHOW_AFTER = 45000;
-  const DISMISS_DAYS = 30;
   const RETRY_MS = 30000;
   const LABELS = {
     1: 'We can do better',
@@ -40,27 +36,17 @@ export function initRating() {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const stars = Array.from(layer.querySelectorAll('input[name="site-rating"]'));
-  let elapsed = 0;
-  let lastTick = performance.now();
-  let timer = 0;
   let retryTimer = 0;
   let closeTimer = 0;
   let isOpen = false;
   let sending = false;
   let lastFocus = null;
-  let deferred = false;
 
   const readState = () => {
     try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { return null; }
   };
   const saveState = (state) => {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {}
-  };
-  const sessionShown = () => {
-    try { return sessionStorage.getItem(SESSION_KEY) === '1'; } catch (_) { return false; }
-  };
-  const markSession = () => {
-    try { sessionStorage.setItem(SESSION_KEY, '1'); } catch (_) {}
   };
   const newClientId = () => {
     if (window.crypto?.randomUUID) return window.crypto.randomUUID();
@@ -69,9 +55,6 @@ export function initRating() {
   const clientId = () => readState()?.clientId || newClientId();
   const selected = () => stars.find((radio) => radio.checked)?.value || '';
   const noteValue = () => (note?.value || '').trim();
-  const stopTimer = () => {
-    if (timer) { clearInterval(timer); timer = 0; }
-  };
 
   function paint() {
     const value = selected();
@@ -165,10 +148,8 @@ export function initRating() {
     // Return focus to the control that opened the prompt, not to a heading
     // that the visitor only reached while the prompt was open.
     lastFocus = (source === 'footer' && footerRate) ? footerRate : document.activeElement;
-    lastTick = performance.now();
     resetViews();
     prefill();
-    markSession();
     layer.hidden = false;
     bodyLock(true);
     window.requestAnimationFrame(() => {
@@ -177,8 +158,7 @@ export function initRating() {
       try { card.focus({ preventScroll: true }); } catch (_) { card.focus(); }
     });
     document.addEventListener('keydown', onKeydown);
-    if (source === 'auto') layer.dataset.openedBy = 'auto';
-    else delete layer.dataset.openedBy;
+    delete layer.dataset.openedBy;
   }
 
   function close() {
@@ -187,9 +167,6 @@ export function initRating() {
     layer.classList.remove('is-open');
     bodyLock(false);
     document.removeEventListener('keydown', onKeydown);
-
-    const state = readState();
-    if (state?.status !== 'rated') saveState({ status: 'dismissed', at: Date.now() });
 
     const finish = () => {
       layer.hidden = true;
@@ -203,7 +180,6 @@ export function initRating() {
     if (restore && typeof restore.focus === 'function') {
       try { restore.focus({ preventScroll: true }); } catch (_) { restore.focus(); }
     }
-    lastTick = performance.now();
   }
 
   function onKeydown(event) {
@@ -317,90 +293,6 @@ export function initRating() {
     showThanks(false);
     await sendRating(snapshot);
   }
-
-  function formHasDraft() {
-    const form = document.getElementById('volunteer-form');
-    if (!form) return false;
-    const success = document.getElementById('form-success');
-    if (success && !success.hidden) return true;
-    return Array.from(form.elements).some((el) => {
-      if (el.type === 'checkbox' || el.type === 'radio') return el.checked;
-      if (el.tagName === 'SELECT') return Boolean(el.value);
-      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
-        return el.type !== 'hidden' && el.value.trim().length > 0;
-      }
-      return false;
-    });
-  }
-
-  function shouldAutoOpen() {
-    if (isOpen || document.visibilityState !== 'visible') return false;
-    if (document.getElementById('site-nav')?.classList.contains('open')) return false;
-    // Never interrupt someone who is already filling in the volunteer form.
-    if (formHasDraft()) return false;
-    const active = document.activeElement;
-    if (active && active.matches?.('input, textarea, select, [contenteditable="true"]')) {
-      deferred = true;
-      return false;
-    }
-    return true;
-  }
-
-  function suppressedBySavedState() {
-    const state = readState();
-    if (state?.status === 'rated') return true;
-    if (state?.status === 'dismissed' && Date.now() - Number(state.at || 0) < DISMISS_DAYS * 86400000) return true;
-    return false;
-  }
-
-  function tick() {
-    const now = performance.now();
-    if (document.visibilityState === 'visible') elapsed += now - lastTick;
-    lastTick = now;
-    if (elapsed < SHOW_AFTER) return;
-
-    if (sessionShown() || suppressedBySavedState()) {
-      stopTimer();
-      return;
-    }
-    if (shouldAutoOpen()) {
-      stopTimer();
-      markSession();
-      open('auto');
-    } else if (formHasDraft()) {
-      // The visitor is busy applying — leave the prompt to the footer link.
-      stopTimer();
-    }
-  }
-
-  // Start the clock after the first paint, so a slow load does not count.
-  if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(() => {
-      lastTick = performance.now();
-      timer = setInterval(tick, 500);
-    }, { timeout: 2000 });
-  } else {
-    setTimeout(() => {
-      lastTick = performance.now();
-      timer = setInterval(tick, 500);
-    }, 600);
-  }
-
-  // If the visitor was typing when the clock finished, ask after they finish.
-  document.addEventListener('focusout', () => {
-    if (!deferred || isOpen) return;
-    deferred = false;
-    setTimeout(() => {
-      if (elapsed >= SHOW_AFTER && !sessionShown() && !suppressedBySavedState() && shouldAutoOpen()) {
-        stopTimer();
-        markSession();
-        open('auto');
-      }
-    }, 350);
-  });
-
-  // Time in a background tab does not count toward the 13 seconds.
-  document.addEventListener('visibilitychange', () => { lastTick = performance.now(); });
 
   stars.forEach((star) => star.addEventListener('change', () => {
     paint();

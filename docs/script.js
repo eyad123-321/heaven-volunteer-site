@@ -136,15 +136,13 @@
      ------------------------------------------------------------ */
   import('./scroll-engine.js').then((module) => module.initSmoothScroll()).catch(() => {});
   Promise.all([
-    import('./background-engine.js'),
-    import('./story-engine.js?v=20261204-heaven-redesign'),
+    import('./story-engine.js?v=20261204-full-reset'),
     import('./interaction-engine.js')
-  ]).then(([backgroundModule, storyModule, interactionModule]) => {
-    backgroundModule.initBackground();
+  ]).then(([storyModule, interactionModule]) => {
     storyModule.initIntro();
     interactionModule.initInteractions();
   }).catch(() => {});
-  import('./rating-engine.js?v=20261204-heaven-redesign').then((module) => module.initRating()).catch(() => {});
+  import('./rating-engine.js?v=20261204-full-reset-r2').then((module) => module.initRating()).catch(() => {});
 
   /* ------------------------------------------------------------
      Public configuration: events, event mode and editable copy
@@ -822,6 +820,7 @@
      ------------------------------------------------------------ */
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const actionBar = $('action-bar');
+  const joinSection = $('join');
   const commandLayer = $('command-layer');
   const commandPanel = $('command-panel');
   const commandOpenBtn = $('command-open');
@@ -829,10 +828,23 @@
   const commandItems = commandLayer ? Array.from(commandLayer.querySelectorAll('[data-command-item]')) : [];
   let commandLastFocus = null;
   let commandCloseTimer = 0;
+  let joinInView = false;
+
+  if (joinSection && 'IntersectionObserver' in window) {
+    const joinObserver = new IntersectionObserver((entries) => {
+      joinInView = entries.some((entry) => entry.isIntersecting);
+      revealActionBar();
+    }, { threshold: 0.01 });
+    joinObserver.observe(joinSection);
+  }
 
   const revealActionBar = () => {
     if (!actionBar) return;
-    actionBar.classList.toggle('is-visible', window.scrollY > 90);
+    const joinVisible = joinSection && ('IntersectionObserver' in window
+      ? joinInView
+      : joinSection.getBoundingClientRect().top < window.innerHeight && joinSection.getBoundingClientRect().bottom > 0);
+    const menuOpen = siteNav?.classList.contains('open');
+    actionBar.classList.toggle('is-visible', window.scrollY > 90 && !joinVisible && !menuOpen);
   };
   revealActionBar();
   window.addEventListener('scroll', revealActionBar, { passive: true });

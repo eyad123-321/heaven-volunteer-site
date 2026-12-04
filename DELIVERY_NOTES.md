@@ -10,13 +10,15 @@ This document describes what changed, how the pieces fit together, how the work 
 
 | Area | Change |
 | --- | --- |
-| Public site | Rebuilt story layout, five-stage scroll-driven hero, liquid-glass surfaces, new navigation and a redesigned multi-step application. |
+| Public site | Three-scene scroll-driven hero, botanical pine/lime liquid-glass visual system, refreshed navigation and a redesigned multi-step application. |
 | Event Mode | Backend-controlled master switch. Optional event participation is now the **last** part of the application. |
 | Admin | New dashboard shell with Overview, Registrations, Event Mode, Events & Initiatives, Community Management, Website Content, Visitor Ratings, Settings and Admin Account. |
 | Backend | Append-only database/Sheet changes for event interest, private notes, settings, events and ratings. |
 | Brand | New HEAVEN community emblem installed; navy/ivory/champagne palette retained. |
 | Legal/SEO | Privacy notice, terms & safeguarding, sitemap, robots and canonical/Open Graph metadata. |
-| UI finish | Liquid-glass panels, translucent header/sidebar, soft highlights, hover sheen, reduced-motion fallbacks, phone/desktop overflow fixes. |
+| UI finish | Responsive glass panels, soft highlights, short transitions, reduced-motion fallbacks, and phone/desktop overflow fixes. Removed intrusive ambient effects, section rail, animated ticker and duplicate floating WhatsApp control. |
+| Action controls | Compact action bar and searchable command panel remain available; the action bar hides over the application and while the mobile menu is open. |
+| Ratings | The rating prompt is opt-in from the footer or command panel; it no longer opens automatically. |
 
 ---
 
@@ -24,7 +26,7 @@ This document describes what changed, how the pieces fit together, how the work 
 
 **Home — `index.html`**
 
-1. **Hero** — five pinned story stages: Beginning → Discover Yourself → Find Your Place → Make an Impact → Enter Heaven. Continuous scroll-linked progress, reverses on scroll up, pointer-responsive light, stage dots/keyboard controls, mobile layout, reduced-motion fallback.
+1. **Hero** — three concise scroll-driven story scenes with progress state and stage controls. Uses native page scrolling and a reduced-motion layout.
 2. **Philosophy** — who HEAVEN is and the values behind the community.
 3. **Who We Are** — story, visual emblem and the non-clinical framing of hospital companionship.
 4. **Who Belongs Here** — community archetypes.
@@ -33,7 +35,7 @@ This document describes what changed, how the pieces fit together, how the work 
 7. **Community Impact** — promises and pillars, without invented statistics.
 8. **Events & Initiatives** — backend-driven feature, published initiatives and a real empty state.
 9. **Final CTA + Application** — five-step form and optional event participation at the end.
-10. **Footer** — navigation, legal links, rating entry point and the general WhatsApp help link.
+10. **Footer** — navigation, legal links, manual rating entry point and the general WhatsApp help link.
 
 Navigation: Home · About Us · Our Community · Opportunities · Events/Initiatives · Join Heaven.
 
@@ -142,11 +144,12 @@ All changes are **append-only**; existing records are never rewritten.
 
 ## 8. Design notes — liquid glass
 
-- Translucent surfaces use layered white/champagne gradients, 1px light borders, inset top highlights and `backdrop-filter: blur() saturate()` over the existing starfield, ambient canvas and section gradients. The hero, background effects and scroll story were kept, not replaced.
-- Dark sections switch to navy glass with champagne refraction.
-- Hover sheen, gentle lift and focus rings are short and easing-based; all motion is disabled or reduced under `prefers-reduced-motion`.
-- Mobile uses a lighter blur radius (16px public / 14px admin) to protect performance.
-- New emblem: the supplied 1254×1254 PNG was optimised to an 800×800 JPEG (`assets/logo.jpg`, ~135 KB) and used everywhere the old logo appeared.
+- The public page uses a botanical pine/lime palette with translucent glass surfaces, layered highlights and responsive layouts.
+- The hero is a short three-scene scroll story; it follows native scrolling rather than taking over wheel or keyboard input.
+- Ambient canvas/depth/cursor effects, the section rail, animated ticker and duplicate floating WhatsApp button were removed to keep the page calmer and more efficient.
+- The compact action bar and searchable command panel remain, with the action bar hidden over the application and while the mobile menu is open.
+- Motion respects `prefers-reduced-motion`; manual rating remains available without an automatic prompt.
+- The refreshed stylesheet is `experience.css`; keep the cache-busted CSS and script/module URLs in sync when assets change.
 
 ---
 
@@ -155,17 +158,17 @@ All changes are **append-only**; existing records are never rewritten.
 - **Local API integration:** 29/29 checks passed (health, auth, Event Mode default/on/off, submission with/without event answers, historical answers after OFF, notes, event create/publish/unpublish/delete without touching registrations, content, rating save/update/summary, password rotation).
 - **Syntax:** `node --check` passed for `server.js`, `apps-script/Code.gs`, `script.js`, `admin.js`, `story-engine.js`, `rating-engine.js`, `scroll-engine.js`, `background-engine.js`, `interaction-engine.js`.
 - **Lighthouse:** public home, privacy, terms and admin each scored **100 Accessibility / 100 Best Practices / 100 SEO** after the glass and logo changes.
-- **Responsive:** no horizontal scrolling at 320, 360, 390, 414, 480, 768, 1024 or 1440 px on the public site; all nine admin views had no horizontal scroll at 320, 390 and 768 px.
+- **Responsive:** prior full-site checks found no horizontal scrolling across the listed phone, tablet and desktop widths. The latest redesign was rechecked at 320, 390, 768 and 1440 px.
 - **Encoding:** public HTML now ships as clean UTF-8 without a BOM; titles, em dashes, stars/arrows, the ticker glyphs and the WhatsApp icon render correctly (checked in Chromium, no replacement characters).
 - **Live deployment:** the pushed `docs/` build serves the new home, admin, privacy, terms, logo, sitemap and robots files from GitHub Pages; the live home Lighthouse run returns 100 Accessibility / 100 Best Practices / 100 SEO.
-- **Functionality:** rating dialog opens with 5 stars default and closes with Escape; five-step form advances and blocks empty steps; Event Mode OFF hides the event section, ON shows it; event card glass renders; admin Event Mode save and initiative creation work against the local backend.
-- **Parity:** every file in `public/` is byte-identical (SHA-256) to its `docs/` counterpart; `docs/.nojekyll` and the plan document are preserved.
+- **Functionality:** the latest redesign check verified hero stage navigation, mobile menu open/Escape close, command-panel search/close, action-bar hiding over the form, reduced-motion behavior, and manual rating open/close with no preselected stars.
+- **Parity:** keep the changed public files mirrored into `docs/`; the latest redesign changes have not yet been published until parity, commit and push are completed.
 
 ---
 
 ## 10. Known limitations / manual step
 
-1. **The live Apps Script deployment is still the old version.** It does not expose `publicConfig` and its old `list` action accepts the tested password. Until a new web-app version is deployed, live Event Mode, live content editing, live ratings and the redesigned admin cannot work against production. This is a deployment step, not a code defect.
+1. **The live Apps Script deployment may still need updating.** Previous checks found it did not expose `publicConfig`; confirm the current endpoint before relying on live Event Mode, live content editing or live ratings.
 2. No live Google Sheet rows were written during QA; local tests used a temporary SQLite database.
 3. No analytics, testimonials, statistics, social links or contact addresses were invented. The only contact route is the approved general WhatsApp link.
 4. The new logo is a 24-bit image without transparency, so it is served as an optimised JPEG. If a transparent PNG/SVG master becomes available, swap the asset and keep the same file name.
@@ -207,7 +210,7 @@ window.HEAVEN_API_URL = "https://script.google.com/macros/s/AKfycbyabo-13drlXYP1
    - Confirm `?action=publicConfig` returns `ok: true` and Event Mode defaults to off.
 2. **GitHub Pages**
    - `public/` is the source of truth; `docs/` is the deploy mirror.
-   - After any public change, copy `public/*` to `docs/*` (preserve `docs/.nojekyll` and `docs/HEAVEN_TRANSFORMATION_PLAN.md`), verify SHA parity, then commit and push `main`.
+   - After any public change, mirror the changed files into `docs/` (preserve `docs/.nojekyll` and `docs/HEAVEN_TRANSFORMATION_PLAN.md`), verify SHA parity, then commit and push `main`.
    - Pages serves `docs/` at `https://eyad123-321.github.io/heaven-volunteer-site/`.
 3. **Post-deploy checks**
    - Public page loads with no console errors; hero stages respond to scroll; form and rating work.

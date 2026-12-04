@@ -56,6 +56,7 @@ export function initIntro() {
   const setActive = (index) => {
     if (index === current) return;
     current = index;
+    hero.dataset.stage = String(index);
     dots.forEach((dot) => {
       const on = Number(dot.dataset.sceneDot) === index;
       dot.classList.toggle('is-active', on);
@@ -75,6 +76,7 @@ export function initIntro() {
     const story = progress * (sceneCount - 1);
 
     if (progressBar) progressBar.style.width = `${(progress * 100).toFixed(2)}%`;
+    if (stageEl) stageEl.style.setProperty('--story-progress', progress.toFixed(3));
 
     const nearest = Math.round(story);
     setActive(nearest);
