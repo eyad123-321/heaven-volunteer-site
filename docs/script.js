@@ -32,6 +32,7 @@
   const rail = $('section-rail');
   const railLinks = rail ? Array.from(rail.querySelectorAll('a')) : [];
   const railSections = railLinks.map((link) => document.querySelector(link.getAttribute('href'))).filter(Boolean);
+  const navLinks = Array.from(document.querySelectorAll('.site-nav a'));
 
   let frameRequest = 0;
   const updateFrame = () => {
@@ -53,6 +54,12 @@
         if (distance < best) { best = distance; activeId = section.id; }
       });
       railLinks.forEach((link) => {
+        const on = link.getAttribute('href') === '#' + activeId;
+        link.classList.toggle('active', on);
+        if (on) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      });
+      navLinks.forEach((link) => {
         const on = link.getAttribute('href') === '#' + activeId;
         link.classList.toggle('active', on);
         if (on) link.setAttribute('aria-current', 'location');
@@ -130,14 +137,14 @@
   import('./scroll-engine.js').then((module) => module.initSmoothScroll()).catch(() => {});
   Promise.all([
     import('./background-engine.js'),
-    import('./story-engine.js?v=20261202-transformation'),
+    import('./story-engine.js?v=20261204-heaven-redesign'),
     import('./interaction-engine.js')
   ]).then(([backgroundModule, storyModule, interactionModule]) => {
     backgroundModule.initBackground();
     storyModule.initIntro();
     interactionModule.initInteractions();
   }).catch(() => {});
-  import('./rating-engine.js?v=20261202-transformation').then((module) => module.initRating()).catch(() => {});
+  import('./rating-engine.js?v=20261204-heaven-redesign').then((module) => module.initRating()).catch(() => {});
 
   /* ------------------------------------------------------------
      Public configuration: events, event mode and editable copy
@@ -247,7 +254,7 @@
       eventsStatus.hidden = false;
       eventsStatus.textContent = events.length
         ? `${events.length} published initiative${events.length === 1 ? '' : 's'}`
-        : 'No published events right now — new dates will appear here.';
+        : 'No published events right now.';
     }
   };
 
@@ -337,18 +344,41 @@
   }
   function setError(key, message) {
     const node = errorNode(key);
-    if (node) node.textContent = message;
-    inputsFor(key).forEach((el) => el.classList.add('invalid'));
+    if (node) {
+      if (!node.id) node.id = `field-error-${key}`;
+      node.textContent = message;
+    }
+    inputsFor(key).forEach((el) => {
+      el.classList.add('invalid');
+      el.setAttribute('aria-invalid', 'true');
+      if (node) el.setAttribute('aria-describedby', node.id);
+    });
   }
   function clearError(key) {
     const node = errorNode(key);
     if (node) node.textContent = '';
-    inputsFor(key).forEach((el) => el.classList.remove('invalid'));
+    inputsFor(key).forEach((el) => {
+      el.classList.remove('invalid');
+      el.removeAttribute('aria-invalid');
+      if (node && el.getAttribute('aria-describedby') === node.id) el.removeAttribute('aria-describedby');
+    });
   }
   function clearAllErrors() {
     form?.querySelectorAll('.field-error').forEach((el) => { el.textContent = ''; });
-    form?.querySelectorAll('.invalid').forEach((el) => el.classList.remove('invalid'));
+    form?.querySelectorAll('.invalid').forEach((el) => {
+      el.classList.remove('invalid');
+      el.removeAttribute('aria-invalid');
+    });
   }
+
+  // Validation messages live in polite live regions, so screen readers hear
+  // the reason a field is rejected, not just its native "required" state.
+  form?.querySelectorAll('.field-error').forEach((node) => {
+    const key = node.dataset.errorFor;
+    if (!node.id && key) node.id = `field-error-${key}`;
+    node.setAttribute('aria-live', 'polite');
+    node.setAttribute('aria-atomic', 'true');
+  });
   function focusFirstError(scope) {
     const target = scope?.querySelector('.invalid') || scope?.querySelector('.field-error:not(:empty)');
     if (!target) return;
@@ -378,6 +408,75 @@
     });
   });
   setExpVisible(!!form?.querySelector('input[name="experience"][value="yes"]')?.checked);
+
+  /* ---------- draft persistence (matched to the form copy) ---------- */
+  const DRAFT_KEY = 'heaven-form-draft-v1';
+  const draftStatus = $('draft-status');
+  let draftSaveTimer = 0;
+
+  const draftFields = () => (form ? Array.from(form.elements) : []).filter(
+    (el) => el.name && !el.disabled && ['file', 'submit', 'button', 'reset'].indexOf(el.type) === -1
+  );
+
+  function readDraft() {
+    try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (_) { return null; }
+  }
+
+  function writeDraft() {
+    if (!form) return;
+    const data = {};
+    draftFields().forEach((el) => {
+      const key = (el.type === 'checkbox' || el.type === 'radio') ? `${el.name}::${el.value}` : el.name;
+      if (el.type === 'checkbox') data[key] = el.checked;
+      else if (el.type === 'radio') { if (el.checked) data[key] = true; }
+      else data[key] = el.value;
+    });
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ data, at: Date.now() })); } catch (_) {}
+    if (draftStatus) {
+      draftStatus.hidden = false;
+      draftStatus.textContent = 'Draft saved on this device.';
+      clearTimeout(writeDraft._timer);
+      writeDraft._timer = setTimeout(() => { if (draftStatus) draftStatus.hidden = true; }, 2600);
+    }
+  }
+
+  function applyDraft(draft) {
+    if (!form || !draft?.data) return false;
+    let any = false;
+    draftFields().forEach((el) => {
+      const key = (el.type === 'checkbox' || el.type === 'radio') ? `${el.name}::${el.value}` : el.name;
+      if (!(key in draft.data)) return;
+      if (el.type === 'checkbox') { el.checked = !!draft.data[key]; any = any || el.checked; }
+      else if (el.type === 'radio') { if (draft.data[key]) { el.checked = true; any = true; } }
+      else if (draft.data[key]) { el.value = draft.data[key]; any = true; }
+    });
+    return any;
+  }
+
+  function clearDraft() {
+    try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+    if (draftStatus) draftStatus.hidden = true;
+  }
+
+  form?.addEventListener('input', () => {
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(writeDraft, 500);
+  });
+  form?.addEventListener('change', () => {
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(writeDraft, 180);
+  });
+
+  const savedDraft = readDraft();
+  if (savedDraft && savedDraft.data && Object.keys(savedDraft.data).length) {
+    if (applyDraft(savedDraft)) {
+      setExpVisible(!!form?.querySelector('input[name="experience"][value="yes"]')?.checked);
+      if (draftStatus) {
+        draftStatus.hidden = false;
+        draftStatus.textContent = 'Welcome back — we restored the draft saved on this device.';
+      }
+    }
+  }
 
   /* ---------- validation ---------- */
   function validateStep(step) {
@@ -632,6 +731,7 @@
     if (retryBtn) retryBtn.hidden = true;
     if (syncNote) syncNote.hidden = true;
     hideFormChrome(true);
+    clearDraft();
     form.hidden = true;
     success.hidden = false;
     success.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -643,6 +743,7 @@
     if (retryBtn) retryBtn.hidden = false;
     if (syncNote) syncNote.hidden = false;
     hideFormChrome(true);
+    clearDraft();
     form.hidden = true;
     success.hidden = false;
     success.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -690,6 +791,7 @@
 
   sendAnother?.addEventListener('click', () => {
     form.reset();
+    clearDraft();
     latestPayload = null;
     currentStep = 1;
     maxVisited = 1;
@@ -713,6 +815,130 @@
     };
     el.addEventListener('input', clear);
     el.addEventListener('change', clear);
+  });
+
+  /* ------------------------------------------------------------
+     Action bar + separated command panel
+     ------------------------------------------------------------ */
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const actionBar = $('action-bar');
+  const commandLayer = $('command-layer');
+  const commandPanel = $('command-panel');
+  const commandOpenBtn = $('command-open');
+  const commandSearch = $('command-search');
+  const commandItems = commandLayer ? Array.from(commandLayer.querySelectorAll('[data-command-item]')) : [];
+  let commandLastFocus = null;
+  let commandCloseTimer = 0;
+
+  const revealActionBar = () => {
+    if (!actionBar) return;
+    actionBar.classList.toggle('is-visible', window.scrollY > 90);
+  };
+  revealActionBar();
+  window.addEventListener('scroll', revealActionBar, { passive: true });
+
+  const visibleCommandItems = () => commandItems.filter((item) => !item.hidden);
+
+  function filterCommands(query) {
+    const q = String(query || '').trim().toLowerCase();
+    commandItems.forEach((item) => {
+      item.hidden = q ? item.textContent.toLowerCase().indexOf(q) === -1 : false;
+    });
+  }
+
+  function openCommand() {
+    if (!commandLayer || !commandPanel) return;
+    clearTimeout(commandCloseTimer);
+    commandLastFocus = document.activeElement;
+    commandLayer.hidden = false;
+    commandLayer.setAttribute('aria-hidden', 'false');
+    if (commandOpenBtn) commandOpenBtn.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('command-open');
+    document.addEventListener('keydown', onCommandKeydown);
+    window.requestAnimationFrame(() => {
+      if (commandLayer.hidden) return;
+      commandLayer.classList.add('is-open');
+      if (commandSearch) {
+        commandSearch.value = '';
+        filterCommands('');
+        try { commandSearch.focus({ preventScroll: true }); } catch (_) { commandSearch.focus(); }
+      }
+    });
+  }
+
+  function closeCommand(restoreFocus = true) {
+    if (!commandLayer) return;
+    commandLayer.classList.remove('is-open');
+    commandLayer.setAttribute('aria-hidden', 'true');
+    if (commandOpenBtn) commandOpenBtn.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('command-open');
+    document.removeEventListener('keydown', onCommandKeydown);
+    commandCloseTimer = setTimeout(() => { commandLayer.hidden = true; }, 480);
+    if (!restoreFocus) return;
+    const restore = commandLastFocus && !commandLayer.contains(commandLastFocus) ? commandLastFocus : commandOpenBtn;
+    if (restore && typeof restore.focus === 'function') {
+      try { restore.focus({ preventScroll: true }); } catch (_) { restore.focus(); }
+    }
+  }
+
+  const commandFocusables = () => Array.from(commandPanel?.querySelectorAll(
+    'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  ) || []).filter((el) => !el.closest('[hidden]') && el.getClientRects().length > 0);
+
+  function onCommandKeydown(event) {
+    if (event.key === 'Escape') { event.preventDefault(); closeCommand(); return; }
+    if (event.key === 'Tab') {
+      const focusables = commandFocusables();
+      if (!focusables.length) { event.preventDefault(); commandPanel?.focus(); return; }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === commandPanel)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const items = visibleCommandItems();
+      if (!items.length) return;
+      event.preventDefault();
+      const index = items.indexOf(document.activeElement);
+      const next = event.key === 'ArrowDown'
+        ? (index + 1) % items.length
+        : (index - 1 + items.length) % items.length;
+      items[next].focus();
+      items[next].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  commandOpenBtn?.addEventListener('click', openCommand);
+  commandLayer?.querySelectorAll('[data-command-close]').forEach((el) => el.addEventListener('click', () => closeCommand()));
+  commandSearch?.addEventListener('input', () => filterCommands(commandSearch.value));
+  commandItems.forEach((item) => {
+    item.addEventListener('click', () => {
+      if (item.hasAttribute('data-command-rate')) {
+        closeCommand(false);
+        setTimeout(() => document.getElementById('footer-rate')?.click(), 140);
+      } else {
+        // Let the anchor move the page; restoring focus would pull it back up.
+        closeCommand(false);
+      }
+    });
+  });
+  document.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && String(event.key).toLowerCase() === 'k') {
+      event.preventDefault();
+      if (commandLayer && !commandLayer.hidden) closeCommand();
+      else openCommand();
+    }
+  });
+  $('action-rate')?.addEventListener('click', () => document.getElementById('footer-rate')?.click());
+  document.querySelector('[data-action="top"]')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
   });
 
   const year = $('year');

@@ -1,7 +1,7 @@
 /**
  * HEAVEN — a small rating prompt for visitors who stay a little while.
  *
- * The prompt appears after 13 seconds of actual visible time on the page.
+ * The prompt appears after 45 seconds of actual visible time on the page.
  * Stars and the optional idea go straight to the Apps Script backend, which
  * stores them in the Ratings tab shown in the admin panel. No WhatsApp step.
  */
@@ -27,7 +27,7 @@ export function initRating() {
   const API = window.HEAVEN_API_URL || '';
   const KEY = 'heaven-site-rating-v1';
   const SESSION_KEY = 'heaven-site-rating-shown';
-  const SHOW_AFTER = 13000;
+  const SHOW_AFTER = 45000;
   const DISMISS_DAYS = 30;
   const RETRY_MS = 30000;
   const LABELS = {
@@ -130,19 +130,17 @@ export function initRating() {
 
   function prefill() {
     const state = readState();
-    const defaultStar = stars.find((radio) => radio.value === '5');
     if (state?.status === 'rated' && state.rating) {
       const input = stars.find((radio) => radio.value === String(state.rating));
       if (input) input.checked = true;
-      else if (defaultStar) defaultStar.checked = true;
       if (note && state.note && !note.value.trim()) note.value = state.note;
       if (returning) {
         returning.hidden = false;
         returning.textContent = `Welcome back — you rated us ${state.rating} / 5 last time. You can update it below.`;
       }
     } else {
-      // Five stars is the friendly starting point until the visitor changes it.
-      if (defaultStar) defaultStar.checked = true;
+      // Never pre-select a score: the visitor chooses, so answers stay honest.
+      stars.forEach((radio) => { radio.checked = false; });
       if (returning) returning.hidden = true;
     }
     paint();

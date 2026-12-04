@@ -20,7 +20,7 @@
   <link rel="icon" href="assets/logo.jpg" type="image/jpeg">
   <link rel="sitemap" href="sitemap.xml" type="application/xml" title="Sitemap">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
-  <link rel="stylesheet" href="styles.css?v=20261202-transformation">
+  <link rel="stylesheet" href="styles.css?v=20261204-heaven-redesign">
   <script>document.documentElement.classList.add('js');</script>
   <script type="application/ld+json">
     {
@@ -79,10 +79,13 @@
 
     <nav class="site-nav" id="site-nav" aria-label="Main navigation">
       <a href="#home">Home</a>
-      <a href="#about">About Us</a>
-      <a href="#community">Our Community</a>
+      <a href="#philosophy">Philosophy</a>
+      <a href="#about">Who we are</a>
+      <a href="#community">Community</a>
+      <a href="#journey">Journey</a>
       <a href="#opportunities">Opportunities</a>
-      <a href="#events">Events / Initiatives</a>
+      <a href="#impact">Impact</a>
+      <a href="#events">Events</a>
       <a href="#join" class="nav-cta">Join Heaven</a>
     </nav>
   </header>
@@ -489,12 +492,12 @@
           </div>
         </div>
 
-        <div class="events-status" id="events-status" role="status" aria-live="polite">Loading initiatives…</div>
+        <div class="events-status sr-only" id="events-status" role="status" aria-live="polite">Loading initiatives…</div>
         <div class="events-grid" id="events-grid"></div>
         <div class="events-empty" id="events-empty" hidden>
           <span aria-hidden="true">✦</span>
-          <h3>New initiatives will appear here.</h3>
-          <p>There are no published events right now. Join the community and we will let you know when the next one opens.</p>
+          <h3>No published events right now.</h3>
+          <p>New dates will appear here. Join the community and we will let you know when the next one opens.</p>
           <a href="#join" class="btn btn-ghost-light magnetic">Join HEAVEN</a>
         </div>
       </div>
@@ -529,7 +532,8 @@
             <div>
               <p class="application-kicker">Volunteer application</p>
               <h3>Tell us your story</h3>
-              <p>Five short steps. Your answers are saved as you go.</p>
+              <p>Five short steps. Your answers are saved on this device as you go.</p>
+              <p class="draft-status" id="draft-status" hidden></p>
             </div>
             <span class="form-badge">Private</span>
           </div>
@@ -829,6 +833,75 @@
     <span class="support-fab-label">Need help? Chat with us<span class="sr-only"> on WhatsApp</span></span>
   </a>
 
+  <!-- Floating action bar: quick actions within thumb reach -->
+  <nav class="action-bar" id="action-bar" aria-label="Quick actions">
+    <a class="action-btn" href="#home" data-action="top">
+      <span class="action-ico" aria-hidden="true">↑</span>
+      <span class="action-txt">Top</span>
+    </a>
+    <button class="action-btn action-command" type="button" id="command-open" aria-haspopup="dialog" aria-controls="command-layer" aria-expanded="false">
+      <span class="action-ico" aria-hidden="true">⌘</span>
+      <span class="action-txt">Menu</span>
+    </button>
+    <a class="action-btn action-primary" href="#join">
+      <span class="action-ico" aria-hidden="true">✦</span>
+      <span class="action-txt">Join</span>
+    </a>
+    <button class="action-btn" type="button" id="action-rate" aria-haspopup="dialog" aria-controls="rating-layer">
+      <span class="action-ico" aria-hidden="true">★</span>
+      <span class="action-txt">Rate</span>
+    </button>
+    <a class="action-btn" href="https://wa.me/201223572301?text=Hello%20HEAVEN%20team%2C%20I%20have%20a%20question%20and%20would%20like%20some%20help." target="_blank" rel="noopener">
+      <span class="action-ico" aria-hidden="true">💬</span>
+      <span class="action-txt">Chat</span>
+    </a>
+  </nav>
+
+  <!-- Command panel: a separate, searchable command surface -->
+  <div class="command-layer" id="command-layer" hidden>
+    <div class="command-backdrop" data-command-close></div>
+    <section class="command-panel" id="command-panel" role="dialog" aria-modal="true" aria-labelledby="command-title" tabindex="-1">
+      <header class="command-head">
+        <div>
+          <p class="command-kicker">Quick navigation</p>
+          <h2 id="command-title">Command panel</h2>
+        </div>
+        <button type="button" class="command-close" data-command-close aria-label="Close command panel"><span aria-hidden="true">×</span></button>
+      </header>
+      <label class="command-search" for="command-search">
+        <span class="command-search-ico" aria-hidden="true">⌕</span>
+        <input type="search" id="command-search" placeholder="Search sections or actions…" autocomplete="off" spellcheck="false">
+        <kbd class="command-kbd" aria-hidden="true">Esc</kbd>
+      </label>
+      <div class="command-scroll" id="command-scroll">
+        <div class="command-group" data-command-group>
+          <p class="command-group-title">Sections</p>
+          <a class="command-item" href="#home" data-command-item><span class="command-num">01</span><span class="command-copy"><strong>Home</strong><small>The opening story</small></span></a>
+          <a class="command-item" href="#philosophy" data-command-item><span class="command-num">02</span><span class="command-copy"><strong>Philosophy</strong><small>What care means to us</small></span></a>
+          <a class="command-item" href="#about" data-command-item><span class="command-num">03</span><span class="command-copy"><strong>Who we are</strong><small>The community and promise</small></span></a>
+          <a class="command-item" href="#community" data-command-item><span class="command-num">04</span><span class="command-copy"><strong>Community</strong><small>Who belongs here</small></span></a>
+          <a class="command-item" href="#journey" data-command-item><span class="command-num">05</span><span class="command-copy"><strong>Journey</strong><small>What happens when you join</small></span></a>
+          <a class="command-item" href="#opportunities" data-command-item><span class="command-num">06</span><span class="command-copy"><strong>Opportunities</strong><small>Find your kind of care</small></span></a>
+          <a class="command-item" href="#impact" data-command-item><span class="command-num">07</span><span class="command-copy"><strong>Impact</strong><small>What we work for</small></span></a>
+          <a class="command-item" href="#events" data-command-item><span class="command-num">08</span><span class="command-copy"><strong>Events</strong><small>Where we show up next</small></span></a>
+          <a class="command-item" href="#join" data-command-item><span class="command-num">09</span><span class="command-copy"><strong>Join</strong><small>Start your application</small></span></a>
+        </div>
+        <div class="command-group" data-command-group>
+          <p class="command-group-title">Actions</p>
+          <a class="command-item" href="#join" data-command-item><span class="command-num">✦</span><span class="command-copy"><strong>Become a volunteer</strong><small>Open the application</small></span></a>
+          <button type="button" class="command-item" data-command-item data-command-rate><span class="command-num">★</span><span class="command-copy"><strong>Rate this site</strong><small>Tell us what to add next</small></span></button>
+          <a class="command-item" href="https://wa.me/201223572301?text=Hello%20HEAVEN%20team%2C%20I%20have%20a%20question%20and%20would%20like%20some%20help." target="_blank" rel="noopener" data-command-item><span class="command-num">💬</span><span class="command-copy"><strong>Chat on WhatsApp</strong><small>Ask a quick question</small></span></a>
+          <a class="command-item" href="admin.html" data-command-item><span class="command-num">⌂</span><span class="command-copy"><strong>Team admin</strong><small>Registrations and content</small></span></a>
+        </div>
+      </div>
+      <footer class="command-foot" aria-hidden="true">
+        <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
+        <span><kbd>Enter</kbd> open</span>
+        <span><kbd>Esc</kbd> close</span>
+      </footer>
+    </section>
+  </div>
+
   <div class="rating-layer" id="rating-layer" hidden>
     <div class="rating-backdrop" data-rating-close></div>
     <section class="rating-card" id="rating-card" role="dialog" aria-modal="true" aria-labelledby="rating-title" aria-describedby="rating-copy" tabindex="-1">
@@ -842,12 +915,12 @@
             <h2 id="rating-title">How was your visit?</h2>
           </div>
         </div>
-        <p class="rating-copy" id="rating-copy">Five stars are picked for you already — change it if you like. Add an idea if you want; it goes straight to our team.</p>
+        <p class="rating-copy" id="rating-copy">Pick a star that matches your visit, and add an idea if you would like. It goes straight to our team.</p>
         <p class="rating-returning" id="rating-returning" hidden></p>
 
         <fieldset class="rating-stars">
           <legend class="sr-only">Rate the HEAVEN website from 1 to 5 stars</legend>
-          <input type="radio" name="site-rating" id="site-rating-5" value="5" checked>
+          <input type="radio" name="site-rating" id="site-rating-5" value="5">
           <label for="site-rating-5"><span aria-hidden="true">★</span><span class="sr-only">5 stars — Loved it</span></label>
           <input type="radio" name="site-rating" id="site-rating-4" value="4">
           <label for="site-rating-4"><span aria-hidden="true">★</span><span class="sr-only">4 stars — Lovely</span></label>
@@ -858,7 +931,7 @@
           <input type="radio" name="site-rating" id="site-rating-1" value="1">
           <label for="site-rating-1"><span aria-hidden="true">★</span><span class="sr-only">1 star — We can do better</span></label>
         </fieldset>
-        <p class="rating-scale" id="rating-scale" aria-live="polite">5 / 5 — Loved it!</p>
+        <p class="rating-scale" id="rating-scale" aria-live="polite">Tap a star to rate</p>
 
         <label class="rating-field" for="rating-note">
           <span>What should we add next? <em>optional</em></span>
@@ -888,7 +961,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" aria-hidden="true"></div>
   <script src="config.js"></script>
-  <script src="script.js?v=20261202-transformation"></script>
+  <script src="script.js?v=20261204-heaven-redesign"></script>
 </body>
 </html>
 

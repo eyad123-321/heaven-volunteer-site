@@ -135,6 +135,21 @@ initDefaults();
 
 // ===================== UTILITIES =====================
 
+function getSetting(key, fallback = '') {
+  const row = db.prepare('SELECT key, value, updatedAt FROM settings WHERE key = ?').get(key);
+  if (row) return row;
+  const value = typeof fallback === 'string' ? fallback : JSON.stringify(fallback);
+  return { key, value, updatedAt: '' };
+}
+
+function setSetting(key, value) {
+  const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+  db.prepare(`
+    INSERT INTO settings (key, value, updatedAt) VALUES (?, ?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updatedAt = excluded.updatedAt
+  `).run(key, serialized, new Date().toISOString());
+}
+
 function escapeHtml(str = '') {
   return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -190,8 +205,9 @@ function validatePayload(body) {
 }
 
 function verifyAdminPassword(pass) {
-  const override = getSetting('adminPasswordHash', '');
-  if (override && typeof override === 'string' && override.includes(':')) {
+  const overrideRow = getSetting('adminPasswordHash', '');
+  const override = overrideRow.value;
+  if (override && override.includes(':')) {
     const [salt, expected] = override.split(':');
     const actual = crypto.scryptSync(String(pass || ''), salt, 32).toString('hex');
     return actual.length === expected.length && crypto.timingSafeEqual(Buffer.from(actual), Buffer.from(expected));
