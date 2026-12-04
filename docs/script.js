@@ -144,6 +144,17 @@
   }).catch(() => {});
   import('./rating-engine.js?v=20261204-full-reset-r2').then((module) => module.initRating()).catch(() => {});
 
+  // The hero halo is decorative: start it only after first paint, on idle.
+  const startHero3d = () => {
+    const run = () => {
+      import('./hero-3d.js?v=20261204-hero-3d').then((module) => module.initHero3d()).catch(() => {});
+    };
+    if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 3000 });
+    else setTimeout(run, 1200);
+  };
+  if (document.readyState === 'complete') startHero3d();
+  else window.addEventListener('load', startHero3d, { once: true });
+
   /* ------------------------------------------------------------
      Public configuration: events, event mode and editable copy
      ------------------------------------------------------------ */

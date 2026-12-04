@@ -191,6 +191,28 @@ body::before {
 .hero[data-stage="2"] .hero-emblem { border-radius: 42% 58% 58% 42% / 57% 42% 58% 43%; }
 .hero[data-stage="1"] .hero-orbit { border-color: rgba(201,239,120,.25); }
 .hero[data-stage="2"] .hero-orbit { border-color: rgba(255,255,255,.25); }
+
+/* WebGL halo behind the glass emblem (hero-3d.js). It fades in once the
+   first frame renders; without WebGL or with reduced motion it stays
+   hidden and the CSS emblem stands alone. */
+.hero-3d {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.1s ease;
+}
+.hero-3d.is-ready { opacity: 1; }
+.hero-3d canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-3d { display: none; }
+}
 .hero-content {
   width: min(1280px, 100%);
   height: 100%;
