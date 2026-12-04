@@ -31,8 +31,11 @@
   const hero = $('home');
   const rail = $('section-rail');
   const railLinks = rail ? Array.from(rail.querySelectorAll('a')) : [];
-  const railSections = railLinks.map((link) => document.querySelector(link.getAttribute('href'))).filter(Boolean);
   const navLinks = Array.from(document.querySelectorAll('.site-nav a'));
+  const activeLinks = [...railLinks, ...navLinks];
+  const activeSections = Array.from(new Set(
+    activeLinks.map((link) => document.querySelector(link.getAttribute('href'))).filter(Boolean)
+  ));
 
   let frameRequest = 0;
   const updateFrame = () => {
@@ -43,23 +46,17 @@
       const height = document.documentElement.scrollHeight - window.innerHeight;
       progress.style.width = (height > 0 ? (y / height) * 100 : 0) + '%';
     }
-    if (rail && railSections.length) {
+    if (activeSections.length) {
       const focusY = window.innerHeight * 0.5;
       let activeId = '';
       let best = Infinity;
-      railSections.forEach((section) => {
+      activeSections.forEach((section) => {
         const rect = section.getBoundingClientRect();
         const nearestY = Math.min(Math.max(focusY, rect.top), rect.bottom);
         const distance = Math.abs(nearestY - focusY);
         if (distance < best) { best = distance; activeId = section.id; }
       });
-      railLinks.forEach((link) => {
-        const on = link.getAttribute('href') === '#' + activeId;
-        link.classList.toggle('active', on);
-        if (on) link.setAttribute('aria-current', 'location');
-        else link.removeAttribute('aria-current');
-      });
-      navLinks.forEach((link) => {
+      activeLinks.forEach((link) => {
         const on = link.getAttribute('href') === '#' + activeId;
         link.classList.toggle('active', on);
         if (on) link.setAttribute('aria-current', 'location');
@@ -67,7 +64,7 @@
       });
       const activeSection = activeId ? document.getElementById(activeId) : null;
       const dark = !!activeSection && (activeSection.dataset.bg === 'dark' || activeSection.classList.contains('hero'));
-      rail.classList.toggle('on-dark', dark);
+      if (rail) rail.classList.toggle('on-dark', dark);
     }
   };
   // Scroll work is batched into one frame and never runs twice per paint.
@@ -110,7 +107,7 @@
       if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') closeMenu(true);
     });
     window.addEventListener('resize', () => {
-      if (window.innerWidth > 820 && menuToggle.getAttribute('aria-expanded') === 'true') closeMenu(false);
+      if (window.innerWidth > 1000 && menuToggle.getAttribute('aria-expanded') === 'true') closeMenu(false);
     });
   }
 
@@ -136,13 +133,27 @@
      ------------------------------------------------------------ */
   import('./scroll-engine.js').then((module) => module.initSmoothScroll()).catch(() => {});
   Promise.all([
-    import('./story-engine.js?v=20261204-full-reset'),
+    import('./story-engine.js?v=20261204-cosmos-fix2'),
     import('./interaction-engine.js')
   ]).then(([storyModule, interactionModule]) => {
     storyModule.initIntro();
     interactionModule.initInteractions();
   }).catch(() => {});
   import('./rating-engine.js?v=20261204-full-reset-r2').then((module) => module.initRating()).catch(() => {});
+  // The 3D world (constellation hero). Progressive enhancement: the page
+  // reads perfectly if this import or WebGL itself is unavailable. Sparks
+  // composed before the world is ready replay once it mounts.
+  const sparkReplay = [];
+  const flushSparkReplay = () => {
+    while (sparkReplay.length) {
+      const spark = sparkReplay.shift();
+      window.HEAVEN_WORLD?.addSpark?.(spark.message, spark.author);
+    }
+  };
+  import('./heaven-world.js?v=20261204-cosmos-fix2').then((module) => {
+    module.initWorld($('hero-world'));
+    flushSparkReplay();
+  }).catch(() => {});
 
   /* ------------------------------------------------------------
      Public configuration: events, event mode and editable copy
@@ -820,6 +831,7 @@
      ------------------------------------------------------------ */
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const actionBar = $('action-bar');
+  const heroMotionToggle = $('hero-motion-toggle');
   const joinSection = $('join');
   const commandLayer = $('command-layer');
   const commandPanel = $('command-panel');
@@ -848,6 +860,23 @@
   };
   revealActionBar();
   window.addEventListener('scroll', revealActionBar, { passive: true });
+
+  if (heroMotionToggle && !prefersReduced) {
+    heroMotionToggle.hidden = false;
+    const motionLabel = heroMotionToggle.querySelector('[data-motion-label]');
+    heroMotionToggle.addEventListener('click', () => {
+      const paused = heroMotionToggle.getAttribute('aria-pressed') !== 'true';
+      const heroStage = $('hero-stage');
+      heroMotionToggle.setAttribute('aria-pressed', String(paused));
+      heroMotionToggle.setAttribute('aria-label', `${paused ? 'Resume' : 'Pause'} ambient motion`);
+      if (motionLabel) motionLabel.textContent = paused ? 'Resume' : 'Pause';
+      const icon = heroMotionToggle.querySelector('.action-ico');
+      if (icon) icon.textContent = paused ? '▶' : 'Ⅱ';
+      if (heroStage) heroStage.dataset.motionPaused = String(paused);
+      if (paused) document.body.dataset.ambientMotionPaused = 'true';
+      else delete document.body.dataset.ambientMotionPaused;
+    });
+  }
 
   const visibleCommandItems = () => commandItems.filter((item) => !item.hidden);
 
@@ -952,6 +981,258 @@
     event.preventDefault();
     window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
   });
+
+  /* ------------------------------------------------------------
+     Spark gesture — one kind sentence for the constellation.
+     Backend contract: GET /api/sparks?limit=5 -> {ok,sparks},
+     POST /api/sparks {message, author?, clientId?} -> {ok,spark}.
+     Apps Script variant uses ?action=sparks / {action:"spark"} and
+     answers HTTP 200 with ok:false on validation errors.
+     ------------------------------------------------------------ */
+  const sparkLayer = $('spark-layer');
+  const sparkOpen = $('spark-open');
+  const sparkCancel = $('spark-cancel');
+  const sparkSend = $('spark-send');
+  const sparkMessage = $('spark-message');
+  const sparkName = $('spark-name');
+  const sparkCounter = $('spark-counter');
+  const sparkError = $('spark-error');
+  const sparkLocalNote = $('spark-local-note');
+  const sparkWall = $('spark-wall');
+  const sparkList = $('spark-list');
+  const sparkWallNote = $('spark-wall-note');
+  const SPARKS_LS = 'heaven-sparks-v1';
+  const SPARK_LOCAL_SS = 'heaven-local-spark-v1';
+  const SPARK_CLIENT_LS = 'heaven-client-id-v1';
+  let sparkLastFocus = null;
+
+  // Marks responses the server actually gave (400 validation, 429 rate limit,
+  // Apps Script ok:false) so they are never mistaken for an offline failure.
+  class SparkServerError extends Error {
+    constructor(message, status) {
+      super(message);
+      this.name = 'SparkServerError';
+      this.status = status;
+    }
+  }
+
+  const sparkApi = () => {
+    const api = window.HEAVEN_API_URL;
+    return api
+      ? { base: api, appsScript: true }
+      : { base: '/api/sparks', appsScript: false };
+  };
+
+  const clientId = () => {
+    try {
+      let id = localStorage.getItem(SPARK_CLIENT_LS);
+      if (!id) {
+        id = (crypto.randomUUID && crypto.randomUUID()) || `c-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        localStorage.setItem(SPARK_CLIENT_LS, id);
+      }
+      return id;
+    } catch (_) { return 'anonymous'; }
+  };
+
+  const readLocalSparks = (storage, key) => {
+    try {
+      const raw = storage.getItem(key);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (_) { return []; }
+  };
+
+  const renderSparks = (sparks) => {
+    if (!sparkWall || !sparkList) return;
+    if (!sparks.length) { sparkWall.hidden = true; return; }
+    sparkList.innerHTML = sparks.slice(0, 5).map((spark) => (
+      `<li class="spark-wall-item">
+        <blockquote></blockquote>
+        <p class="spark-wall-author"></p>
+      </li>`
+    )).join('');
+    const items = sparkList.querySelectorAll('.spark-wall-item');
+    sparks.slice(0, 5).forEach((spark, i) => {
+      const item = items[i];
+      if (!item) return;
+      // Text reaches the DOM only through textContent — never as markup.
+      item.querySelector('blockquote').textContent = `“${String(spark.message || '').slice(0, 140)}”`;
+      const author = item.querySelector('.spark-wall-author');
+      const label = spark.author ? `— ${String(spark.author).slice(0, 40)}` : '— Anonymous';
+      author.textContent = label;
+    });
+    sparkWall.hidden = false;
+  };
+
+  const loadSparks = async () => {
+    if (!sparkWall || !sparkList) return;
+    const { base, appsScript } = sparkApi();
+    const url = appsScript
+      ? `${base}${base.includes('?') ? '&' : '?'}action=sparks&limit=5`
+      : `${base}?limit=5`;
+    try {
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error('sparks unavailable');
+      const data = await res.json().catch(() => ({}));
+      if (data && data.ok !== false && Array.isArray(data.sparks) && data.sparks.length) {
+        renderSparks(data.sparks);
+        sparkWallNote && (sparkWallNote.hidden = true);
+        try { localStorage.setItem(SPARKS_LS, JSON.stringify(data.sparks.slice(0, 5))); } catch (_) {}
+      } else {
+        renderSparks([]);
+      }
+    } catch (_) {
+      // Offline or not yet deployed: fall back to the cached mirror, then hide.
+      const cached = readLocalSparks(localStorage, SPARKS_LS);
+      if (cached.length) renderSparks(cached);
+      else if (sparkWall) sparkWall.hidden = true;
+    }
+  };
+
+  const setSparkError = (message) => {
+    if (!sparkError) return;
+    if (message) {
+      sparkError.textContent = message;
+      sparkError.hidden = false;
+    } else {
+      sparkError.hidden = true;
+    }
+  };
+
+  const openSpark = () => {
+    if (!sparkLayer) return;
+    sparkLastFocus = document.activeElement;
+    sparkLayer.hidden = false;
+    sparkLayer.inert = false;
+    sparkLayer.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('spark-open');
+    setSparkError('');
+    sparkLocalNote && (sparkLocalNote.hidden = true);
+    updateSparkCounter();
+    window.setTimeout(() => sparkMessage?.focus(), 30);
+  };
+
+  const closeSpark = () => {
+    if (!sparkLayer || sparkLayer.hidden) return;
+    sparkLayer.hidden = true;
+    sparkLayer.inert = true;
+    sparkLayer.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('spark-open');
+    if (sparkLastFocus && document.contains(sparkLastFocus)) sparkLastFocus.focus();
+  };
+
+  const updateSparkCounter = () => {
+    if (sparkCounter && sparkMessage) {
+      sparkCounter.textContent = `${sparkMessage.value.length} / 140`;
+    }
+  };
+
+  const submitSpark = async () => {
+    if (!sparkMessage || !sparkSend) return;
+    const message = sparkMessage.value.trim().slice(0, 140);
+    const author = (sparkName?.value || '').trim().slice(0, 40);
+    // Matches the backend minimum: sparks must be at least 3 characters.
+    if (message.length < 3) {
+      setSparkError('Sparks need at least 3 characters — one short sentence is perfect.');
+      sparkMessage.focus();
+      return;
+    }
+    setSparkError('');
+    sparkSend.disabled = true;
+    const original = sparkSend.textContent;
+    sparkSend.textContent = 'Sending…';
+    const { base, appsScript } = sparkApi();
+    let serverAnswered = false;
+    try {
+      const payload = { message, author: author || undefined, clientId: clientId() };
+      const res = await fetch(base, appsScript ? {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'spark', ...payload })
+      } : {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        // A real server decision (validation 400, rate limit 429, ok:false on
+        // HTTP 200 from Apps Script): surface its message, keep nothing locally.
+        serverAnswered = true;
+        const errors = data && data.errors ? Object.values(data.errors).join(' ') : '';
+        const detail = errors || data.error
+          || (res.status === 429 ? 'Too many sparks right now — please try again in a little while.'
+            : 'The team could not accept this spark. Please check it and try again.');
+        throw new SparkServerError(detail, res.status);
+      }
+      sparkMessage.value = '';
+      if (sparkName) sparkName.value = '';
+      closeSpark();
+      showToast('Thank you — your spark joined the constellation.');
+      if (window.HEAVEN_WORLD?.addSpark) window.HEAVEN_WORLD.addSpark(message, author);
+      else sparkReplay.push({ message, author });
+      loadSparks();
+    } catch (err) {
+      if (err instanceof SparkServerError || serverAnswered) {
+        // Server-side rejection: show the server's text, never store locally.
+        setSparkError(err.message || 'The team could not accept this spark right now.');
+      } else {
+        // Network failure / offline: keep the spark for this visit only.
+        try {
+          const pending = readLocalSparks(sessionStorage, SPARK_LOCAL_SS);
+          pending.push({ message, author, createdAt: new Date().toISOString() });
+          sessionStorage.setItem(SPARK_LOCAL_SS, JSON.stringify(pending.slice(-5)));
+          sparkLocalNote && (sparkLocalNote.hidden = false);
+          setSparkError('You seem to be offline — the spark is saved for this visit. Try sending it again.');
+        } catch (_) {
+          setSparkError('Could not send your spark. Please try again later.');
+        }
+      }
+    } finally {
+      sparkSend.disabled = false;
+      sparkSend.textContent = original;
+    }
+  };
+
+  sparkOpen?.addEventListener('click', openSpark);
+  sparkCancel?.addEventListener('click', closeSpark);
+  sparkSend?.addEventListener('click', submitSpark);
+  sparkMessage?.addEventListener('input', () => {
+    updateSparkCounter();
+    setSparkError('');
+  });
+  sparkLayer?.addEventListener('click', (event) => {
+    if (event.target === sparkLayer) closeSpark();
+  });
+  sparkLayer?.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { event.stopPropagation(); closeSpark(); }
+    if (event.key === 'Tab') {
+      const focusable = Array.from(sparkLayer.querySelectorAll('button, textarea, input'))
+        .filter((el) => !el.disabled);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  });
+
+  // A spark kept from a failed send still joins the constellation locally,
+  // clearly labelled as visit-only in the wall note.
+  const localPending = readLocalSparks(sessionStorage, SPARK_LOCAL_SS);
+  if (localPending.length) {
+    sparkWallNote && (sparkWallNote.hidden = false);
+    localPending.forEach((spark) => {
+      if (window.HEAVEN_WORLD?.addSpark) window.HEAVEN_WORLD.addSpark(spark.message, spark.author);
+      else sparkReplay.push(spark);
+    });
+  }
+  loadSparks();
 
   const year = $('year');
   if (year) year.textContent = String(new Date().getFullYear());

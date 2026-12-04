@@ -20,8 +20,8 @@
   <link rel="icon" href="assets/logo.jpg" type="image/jpeg">
   <link rel="sitemap" href="sitemap.xml" type="application/xml" title="Sitemap">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
-  <link rel="stylesheet" href="styles.css?v=20261204-heaven-redesign">
-  <link rel="stylesheet" href="experience.css?v=20261204-full-reset-r5">
+  <link rel="stylesheet" href="styles.css?v=20261204-cosmos-fix2">
+  <link rel="stylesheet" href="experience.css?v=20261204-cosmos-fix3">
   <script>document.documentElement.classList.add('js');</script>
   <script type="application/ld+json">
     {
@@ -61,10 +61,14 @@
 
     <nav class="site-nav" id="site-nav" aria-label="Main navigation">
       <a href="#home">Home</a>
+      <a href="#philosophy">Philosophy</a>
       <a href="#about">Who we are</a>
+      <a href="#community">Community</a>
+      <a href="#journey">Journey</a>
       <a href="#opportunities">Opportunities</a>
+      <a href="#impact">Impact</a>
       <a href="#events">Events</a>
-      <a href="#join" class="nav-cta">Join Heaven</a>
+      <a href="#join" class="nav-cta">Join</a>
     </nav>
   </header>
 
@@ -79,6 +83,8 @@
           <span class="hero-light" id="hero-light"></span>
           <span class="hero-grain"></span>
         </div>
+
+        <div class="hero-world" id="hero-world" aria-hidden="true"></div>
 
         <div class="hero-emblem" aria-hidden="true">
           <span class="hero-emblem-ring"></span>
@@ -135,6 +141,10 @@
             <span class="hero-stage-name" id="hero-stage-name">Beginning</span>
           </div>
           <div class="hero-progress" aria-hidden="true"><span id="hero-progress-bar"></span></div>
+          <button class="hero-motion-toggle" type="button" id="hero-motion-toggle" aria-pressed="false" aria-label="Pause ambient motion" hidden>
+            <span class="action-ico" aria-hidden="true">Ⅱ</span>
+            <span class="action-txt" data-motion-label>Pause</span>
+          </button>
           <a class="hero-skip" href="#philosophy">Skip the story</a>
         </div>
       </div>
@@ -291,6 +301,19 @@
           <span class="journey-quote-mark" aria-hidden="true">“</span>
           <blockquote>We may not change the whole world, but we can change someone's whole day — and that means everything.</blockquote>
           <p>— The HEAVEN Team</p>
+        </div>
+
+        <div class="spark-cta reveal">
+          <div class="spark-cta-copy">
+            <h3>Leave a spark of kindness</h3>
+            <p>One sentence of encouragement, added to the constellation above. Approved sparks appear here for every visitor to read.</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="spark-open" aria-haspopup="dialog" aria-controls="spark-layer">Light a spark</button>
+        </div>
+        <div class="spark-wall" id="spark-wall" hidden>
+          <p class="spark-wall-title" id="spark-wall-title">Recent sparks</p>
+          <ul class="spark-wall-list" id="spark-list"></ul>
+          <p class="spark-wall-note" id="spark-wall-note" hidden>Saved for this visit only — it will appear in the constellation until you leave.</p>
         </div>
       </div>
     </section>
@@ -887,9 +910,30 @@
     </section>
   </div>
 
+  <div class="spark-layer" id="spark-layer" role="dialog" aria-modal="true" aria-labelledby="spark-title" aria-hidden="true" inert hidden>
+    <div class="spark-panel">
+      <h3 id="spark-title">Light a spark</h3>
+      <p class="spark-intro">One kind sentence. The team reviews every spark before it joins the wall.</p>
+      <div class="spark-field">
+        <label for="spark-message">Your spark <span aria-hidden="true">(required)</span></label>
+        <textarea id="spark-message" name="message" maxlength="140" minlength="3" required placeholder="Say something that makes someone's day lighter…"></textarea>
+        <span class="spark-counter" id="spark-counter" aria-live="polite">0 / 140</span>
+      </div>
+      <div class="spark-field">
+        <label for="spark-name">Name <span aria-hidden="true">(optional)</span></label>
+        <input id="spark-name" name="author" type="text" maxlength="40" autocomplete="name" placeholder="Anonymous">
+      </div>
+      <p class="spark-error" id="spark-error" hidden></p>
+      <p class="spark-local-note" id="spark-local-note" hidden>You seem to be offline — your spark is saved for this visit only and will try again next time.</p>
+      <div class="spark-actions">
+        <button type="button" class="btn btn-ghost" id="spark-cancel">Not now</button>
+        <button type="button" class="btn btn-primary" id="spark-send">Send spark</button>
+      </div>
+    </div>
+  </div>
   <div class="toast" id="toast" role="status" aria-live="polite" aria-hidden="true"></div>
   <script src="config.js"></script>
-  <script src="script.js?v=20261204-full-reset-r2"></script>
+  <script src="script.js?v=20261204-cosmos-fix2"></script>
 </body>
 </html>
 

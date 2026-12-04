@@ -16,6 +16,8 @@
     ratings: [],
     ratingSummary: { count: 0, average: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } },
     ratingsLoaded: false,
+    sparks: [],
+    sparkFilter: 'pending',
     view: 'overview',
     search: '',
     status: 'all',
@@ -96,6 +98,8 @@
   const LOCAL_ROUTES = {
     list: ['/api/admin/applications', 'GET'],
     ratings: ['/api/admin/ratings', 'GET'],
+    adminSparks: ['/api/admin/sparks', 'GET'],
+    setSparkStatus: (p) => [`/api/admin/sparks/${encodeURIComponent(p.id)}/status`, 'POST'],
     config: ['/api/admin/config', 'GET'],
     events: ['/api/admin/events', 'GET'],
     saveEvent: ['/api/admin/events', 'POST'],
@@ -308,6 +312,7 @@
     community: ['People', 'Community Management'],
     content: ['Public voice', 'Website Content'],
     ratings: ['Anonymous', 'Visitor Ratings'],
+    sparks: ['Community', 'Pass-it-on Sparks'],
     settings: ['System', 'Settings'],
     account: ['Private', 'Admin Account']
   };
@@ -339,6 +344,7 @@
     if (view === 'events') renderEvents();
     if (view === 'content') renderContent();
     if (view === 'ratings') renderRatings();
+    if (view === 'sparks') renderSparks();
     if (view === 'settings') renderSettings();
     if (view === 'account') renderAccount();
     if (options.scroll !== false) {
@@ -1093,7 +1099,7 @@
 
   async function loadEverything(quiet = false) {
     await loadApplications(quiet);
-    await Promise.all([loadEvents(true), loadPublicConfig(), loadRatings(true)]);
+    await Promise.all([loadEvents(true), loadPublicConfig(), loadRatings(true), loadSparks(true)]);
     state.lastSync = new Date().toISOString();
     renderOverview();
     if (state.view === 'registrations') renderRegistrations();
@@ -1102,6 +1108,7 @@
     if (state.view === 'events') renderEvents();
     if (state.view === 'content') renderContent();
     if (state.view === 'ratings') renderRatings();
+    if (state.view === 'sparks') renderSparks();
     if (state.view === 'settings') renderSettings();
   }
 
@@ -1575,6 +1582,95 @@
   $('settings-export')?.addEventListener('click', exportApplications);
   $('settings-export-ratings')?.addEventListener('click', exportRatings);
   $('ratings-export')?.addEventListener('click', exportRatings);
+
+  /* ============================================================
+     SPARKS MODERATION
+     ============================================================ */
+  function renderSparks() {
+    const listNode = $('sparks-list');
+    if (!listNode) return;
+    const all = state.sparks || [];
+    const pendingCount = all.filter((s) => s.status === 'pending').length;
+    if ($('side-sparks')) $('side-sparks').textContent = String(pendingCount);
+
+    const filter = state.sparkFilter || 'pending';
+    document.querySelectorAll('#sparks-filters [data-spark-filter]').forEach((btn) => {
+      const active = btn.dataset.sparkFilter === filter;
+      btn.classList.toggle('admin-btn-primary', active);
+      btn.classList.toggle('admin-btn-quiet', !active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    const filtered = filter === 'all' ? all : all.filter((s) => (s.status || 'pending') === filter);
+    if ($('sparks-status')) {
+      $('sparks-status').textContent = `${filtered.length} ${filter === 'all' ? 'total' : filter} spark${filtered.length === 1 ? '' : 's'} (${pendingCount} pending review).`;
+    }
+
+    listNode.innerHTML = filtered.map((spark) => {
+      const status = spark.status || 'pending';
+      const author = spark.author ? esc(spark.author) : 'Anonymous visitor';
+      return `
+        <article class="rating-row">
+          <div class="rating-row-head">
+            <span class="rating-pill">${author} · <strong>${esc(status)}</strong></span>
+            <time datetime="${esc(spark.createdAt || '')}">${esc(fmtDate(spark.createdAt))}</time>
+          </div>
+          <p class="rating-idea">${esc(spark.message)}</p>
+          <div class="topbar-actions">
+            ${status !== 'approved' ? `<button type="button" class="admin-btn admin-btn-primary" data-spark-id="${esc(spark.id)}" data-spark-action="approved">Approve</button>` : ''}
+            ${status !== 'rejected' ? `<button type="button" class="admin-btn admin-btn-quiet" data-spark-id="${esc(spark.id)}" data-spark-action="rejected">Reject</button>` : ''}
+            ${status !== 'pending' ? `<button type="button" class="admin-btn admin-btn-quiet" data-spark-id="${esc(spark.id)}" data-spark-action="pending">Move to pending</button>` : ''}
+          </div>
+        </article>`;
+    }).join('');
+
+    const empty = $('sparks-empty');
+    if (empty) empty.hidden = filtered.length !== 0;
+  }
+
+  async function loadSparks(quiet = true) {
+    try {
+      const data = await api('adminSparks');
+      state.sparks = Array.isArray(data.sparks) ? data.sparks : [];
+      if ($('side-sparks')) {
+        $('side-sparks').textContent = String(state.sparks.filter((s) => s.status === 'pending').length);
+      }
+      if (state.view === 'sparks') renderSparks();
+    } catch (err) {
+      if (!quiet) showToast(err.message || 'Could not load sparks.');
+    }
+  }
+
+  async function setSparkStatus(id, status) {
+    try {
+      const data = await api('setSparkStatus', { id, status });
+      const updated = data.spark;
+      if (updated) {
+        const idx = state.sparks.findIndex((s) => s.id === updated.id);
+        if (idx !== -1) state.sparks[idx] = updated;
+      }
+      renderSparks();
+      showToast(`Spark marked ${status}.`);
+    } catch (err) {
+      showToast(err.message || 'Could not update spark.');
+    }
+  }
+
+  $('sparks-filters')?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-spark-filter]');
+    if (!btn) return;
+    state.sparkFilter = btn.dataset.sparkFilter || 'pending';
+    renderSparks();
+  });
+
+  $('sparks-list')?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-spark-action][data-spark-id]');
+    if (!btn) return;
+    btn.disabled = true;
+    setSparkStatus(btn.dataset.sparkId, btn.dataset.sparkAction).finally(() => {
+      btn.disabled = false;
+    });
+  });
 
   /* ============================================================
      AUTO REFRESH

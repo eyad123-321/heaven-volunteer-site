@@ -156,6 +156,7 @@ All changes are **append-only**; existing records are never rewritten.
 ## 9. Test results
 
 - **Local API integration:** 29/29 checks passed (health, auth, Event Mode default/on/off, submission with/without event answers, historical answers after OFF, notes, event create/publish/unpublish/delete without touching registrations, content, rating save/update/summary, password rotation).
+- **Follow-up local backend smoke checks:** 13/13 isolated checks passed after repairing JSON request parsing, Event Mode persistence/auth, application inserts and participation storage, rating insert/update, admin listing/status, and explicit email-send failures when SMTP is not configured. No live services or credentials were used.
 - **Syntax:** `node --check` passed for `server.js`, `apps-script/Code.gs`, `script.js`, `admin.js`, `story-engine.js`, `rating-engine.js`, `scroll-engine.js`, `background-engine.js`, `interaction-engine.js`.
 - **Lighthouse:** public home, privacy, terms and admin each scored **100 Accessibility / 100 Best Practices / 100 SEO** after the glass and logo changes.
 - **Responsive:** prior full-site checks found no horizontal scrolling across the listed phone, tablet and desktop widths. The latest redesign was rechecked at 320, 390, 768 and 1440 px.

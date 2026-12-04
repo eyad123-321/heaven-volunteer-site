@@ -16,13 +16,37 @@ export function initWorld(host) {
   const setFallback = () => hosts.forEach((el) => el.classList.add('is-fallback'));
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduced || !window.WebGLRenderingContext) {
+  // Shared state needed by both the WebGL path and the static fallbacks.
+  const stageEl = document.getElementById('hero-stage');
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  const mobile = coarse || Math.min(window.innerWidth, window.innerHeight) < 700;
+  let w = Math.max(1, window.innerWidth);
+  let h = Math.max(1, window.innerHeight);
+  let constellation = null;
+
+  const STATIC_SVG = `
+    <svg class="hero-world-static" viewBox="0 0 900 620" aria-hidden="true" focusable="false">
+      <g class="static-links" stroke="#f2c46b" stroke-opacity="0.6" stroke-width="1"></g>
+      <g class="static-blue-links" stroke="#4fb3ee" stroke-opacity="0.6" stroke-width="1"></g>
+      <g class="static-nodes"></g>
+    </svg>`;
+
+  if (!window.WebGLRenderingContext) {
+    // No WebGL at all: static hero background, no canvas work.
     setFallback();
     return;
   }
+  if (reduced) {
+    // Reduced motion: never create a renderer. The constellation is a
+    // static 2D SVG — fixed node positions, all links at 0.6 opacity.
+    mountStaticConstellation();
+    hosts.forEach((el) => el.classList.add('is-ready'));
+    window.addEventListener('pagehide', () => {
+      disposables.forEach((resource) => resource.dispose?.());
+    }, { once: true });
+    return;
+  }
 
-  const coarse = window.matchMedia('(pointer: coarse)').matches;
-  const mobile = coarse || Math.min(window.innerWidth, window.innerHeight) < 700;
   const dpr = window.devicePixelRatio || 1;
   const makeRenderer = (antialias, pixelRatio) => {
     const r = new THREE.WebGLRenderer({
@@ -51,8 +75,6 @@ export function initWorld(host) {
 
   const bgScene = new THREE.Scene();
   const modelScene = new THREE.Scene();
-  let w = Math.max(1, window.innerWidth);
-  let h = Math.max(1, window.innerHeight);
   const camera = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.1, 3000);
   camera.position.z = 1000;
 
@@ -528,6 +550,347 @@ export function initWorld(host) {
   const onScroll = () => { scrollTarget = window.scrollY; };
   window.addEventListener('scroll', onScroll, { passive: true });
 
+  /* ------------------------------------------------------------
+     Constellation — the hero story in nodes and links.
+     Reads the SAME --story-progress value story-engine.js writes
+     on the hero stage, so canvas and DOM never drift.
+     ------------------------------------------------------------ */
+
+  // One shared layout so WebGL, the static SVG and the spark edge all agree.
+  function buildLayout() {
+    const nodeCount = mobile ? 12 : 20;
+    const scaleFit = Math.min(1, (Math.min(w, h) * 0.42) / 460);
+    const ringB = 430 * scaleFit;
+    const ringA = 280 * scaleFit;
+    const orbit0 = 200 * scaleFit;
+    const primary = [];
+    const secondary = [];
+    const tertiary = [];
+    for (let i = 0; i < 3; i++) primary.push(i);
+    for (let i = 0; i < 8; i++) secondary.push(i);
+    const tertiaryCount = mobile ? 1 : Math.max(1, nodeCount - 11);
+    for (let i = 0; i < tertiaryCount; i++) tertiary.push(i);
+
+    const stage0 = [
+      { x: -30, y: -8 }, { x: 30, y: -4 }, { x: 0, y: 30 }
+    ].map((p) => ({ ...p }));
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.4;
+      stage0.push({ x: Math.cos(a) * orbit0, y: Math.sin(a) * orbit0 * 0.72, z: Math.sin(a * 2) * 40 });
+    }
+    for (let i = 0; i < tertiaryCount; i++) stage0.push({ x: 0, y: 0, hidden: true });
+
+    const stage1 = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+      stage1.push({ x: Math.cos(a) * ringA, y: Math.sin(a) * ringA * 0.8, z: 0 });
+    }
+    for (let i = 0; i < tertiaryCount; i++) stage1.push({ x: 0, y: 0, hidden: true });
+
+    const stage2 = stage1.slice(0, 12).map((p) => ({ ...p }));
+    for (let i = 0; i < tertiaryCount; i++) {
+      const a = (i / Math.max(1, tertiaryCount)) * Math.PI * 2 + 0.3;
+      stage2.push({ x: Math.cos(a) * ringB, y: Math.sin(a) * ringB * 0.78, z: Math.cos(a * 3) * 30 });
+    }
+    const stages = [stage0, stage1, stage2];
+
+    const links = [];
+    const link = (a, b, weight) => links.push({ a, b, weight: weight || 1 });
+    // Trio core links + spokes from the gold primaries to the blue orbit.
+    link(0, 1, 2); link(1, 2, 2); link(0, 2, 2);
+    for (let i = 0; i < 8; i++) link(i % 3, 3 + i, 1);
+    if (!mobile) {
+      // Community ring (12 nodes) and the outer ice ring, fully woven.
+      for (let i = 0; i < 12; i++) link(i, (i + 1) % 12, 1);
+      for (let i = 0; i < 8; i++) link(12 + i, 12 + ((i + 1) % 8), 1);
+      for (let i = 0; i < 8; i++) link(i % 12, 12 + i, 1);
+    }
+    return { stages, links, nodeCount, tiers: { primary, secondary, tertiary }, ringB };
+  };
+
+  function mountStaticConstellation() {
+    if (!stageEl || constellation) return;
+    constellation = { static: true };
+    const hostEl = host.querySelector('.hero-world-fallback-slot') || host;
+    hostEl.insertAdjacentHTML('beforeend', STATIC_SVG);
+    const svg = hostEl.querySelector('.hero-world-static');
+    if (!svg) return;
+    const layout = buildLayout();
+    const nodesG = svg.querySelector('.static-nodes');
+    const goldG = svg.querySelector('.static-links');
+    const blueG = svg.querySelector('.static-blue-links');
+    const nodes = layout.stages[2].slice(0, layout.nodeCount).map((p, i) => {
+      const tier = i < 3 ? 0 : i < 11 ? 1 : 2;
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('cx', String(450 + p.x));
+      c.setAttribute('cy', String(310 - p.y));
+      c.setAttribute('r', String(tier === 0 ? 7 : tier === 1 ? 5 : 3.6));
+      c.setAttribute('fill', tier === 0 ? '#f2c46b' : tier === 1 ? '#4fb3ee' : '#dff2ff');
+      c.setAttribute('fill-opacity', '0.95');
+      nodesG.appendChild(c);
+      return c;
+    });
+    layout.links.forEach(({ a, b }) => {
+      if (a >= nodes.length || b >= nodes.length) return;
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', nodes[a].getAttribute('cx'));
+      line.setAttribute('y1', nodes[a].getAttribute('cy'));
+      line.setAttribute('x2', nodes[b].getAttribute('cx'));
+      line.setAttribute('y2', nodes[b].getAttribute('cy'));
+      (a < 3 && b < 3 ? goldG : blueG).appendChild(line);
+    });
+  };
+
+  const buildConstellation = () => {
+    if (!stageEl || constellation) return;
+    const U = 60; // world units per spec unit, matching the anchored models
+    const layout = buildLayout();
+    const group = new THREE.Group();
+    modelScene.add(group);
+
+    const nodeGeo = track(new THREE.SphereGeometry(1, mobile ? 8 : 10, mobile ? 6 : 8));
+    const mats = {
+      0: track(new THREE.MeshStandardMaterial({ color: 0xf2c46b, metalness: 0.42, roughness: 0.3, emissive: 0xf2c46b, emissiveIntensity: 0.22, transparent: true })),
+      1: track(new THREE.MeshStandardMaterial({ color: 0x4fb3ee, metalness: 0.42, roughness: 0.3, emissive: 0x4fb3ee, emissiveIntensity: 0.22, transparent: true })),
+      2: track(new THREE.MeshStandardMaterial({ color: 0xdff2ff, metalness: 0.2, roughness: 0.6, emissive: 0xdff2ff, emissiveIntensity: 0.22, transparent: true }))
+    };
+    const radiusFor = (tier) => (tier === 0 ? 0.15 : tier === 1 ? 0.11 : 0.08) * U;
+
+    const nodes = [];
+    const tierOf = (i) => (i < 3 ? 0 : i < 11 ? 1 : 2);
+    for (let i = 0; i < layout.nodeCount; i++) {
+      const tier = tierOf(i);
+      const mesh = new THREE.Mesh(nodeGeo, mats[tier]);
+      mesh.scale.setScalar(radiusFor(tier));
+      mesh.visible = false;
+      group.add(mesh);
+      nodes.push({
+        mesh, tier, i,
+        act: 0, actFrom: -1, actStart: 0,
+        hover: 0, hoverTarget: 0,
+        pos: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(),
+        moveT: 1, spark: null
+      });
+    }
+
+    const linkGeo = track(new THREE.CylinderGeometry(0.008 * U, 0.008 * U, 1, 6, 1, true));
+    // Gold-to-blue gradient baked as vertex colours on the shared cylinder.
+    {
+      const pos = linkGeo.attributes.position;
+      const colors = new Float32Array(pos.count * 3);
+      const gold = new THREE.Color(0xf2c46b);
+      const blue = new THREE.Color(0x4fb3ee);
+      for (let i = 0; i < pos.count; i++) {
+        const mix = (pos.getY(i) + 0.5); // 0 at gold end, 1 at blue end
+        const c = gold.clone().lerp(blue, mix);
+        colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
+      }
+      linkGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    }
+    const linkMat = track(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false }));
+    const linkMeshes = layout.links.map(({ a, b }) => {
+      const mesh = new THREE.Mesh(linkGeo, track(linkMat.clone()));
+      mesh.visible = false;
+      group.add(mesh);
+      return { mesh, a, b, form: 0 };
+    });
+
+    // Tooltip for spark nodes lives in the page, not on the canvas.
+    const tip = document.createElement('div');
+    tip.className = 'hero-world-spark-tip';
+    tip.hidden = true;
+    const tipMsg = document.createElement('span');
+    const tipAuthor = document.createElement('span');
+    tipAuthor.className = 'spark-tip-author';
+    tip.append(tipMsg, tipAuthor);
+    host.appendChild(tip);
+
+    constellation = {
+      group, nodes, linkMeshes, layout, tip, tipMsg, tipAuthor,
+      stage: -1, storyProgress: 0, clockStart: 0,
+      rect: { x: w / 2, y: h / 2, width: w, height: h, visible: false }
+    };
+  };
+
+  const bez = (t) => { // cubic-bezier(0.2, 0.75, 0.25, 1)
+    const a = 0.2, b = 0.75, c = 0.25, d = 1;
+    const u = 1 - t;
+    return 3 * u * u * t * b + 3 * u * t * t * c + t * t * t;
+  };
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+
+  const applyStage = (next, now) => {
+    const c = constellation;
+    if (!c || next === c.stage) return;
+    const first = c.stage === -1;
+    c.stage = next;
+    const conf = c.layout.stages[next] || c.layout.stages[0];
+    c.nodes.forEach((node, i) => {
+      const target = conf[i] || conf[conf.length - 1];
+      node.mesh.visible = !target.hidden;
+      if (target.hidden) { node.act = 0; node.actFrom = -1; return; }
+      if (first) {
+        node.pos.set(target.x, target.y || 0, target.z || 0);
+        node.from.copy(node.pos);
+        node.to.copy(node.pos);
+        node.moveT = 1;
+        node.actFrom = -1;
+      } else {
+        node.from.copy(node.pos);
+        node.to.set(target.x, target.y || 0, target.z || 0);
+        node.moveT = 0;
+        // Activation cascade: centre -> inner -> outer, 0.8s each.
+        node.actStart = now + node.tier * 0.22 + (node.i % 8) * 0.05;
+        node.actFrom = node.act;
+      }
+    });
+    if (first) {
+      c.linkMeshes.forEach((l) => { l.form = 1; });
+    } else {
+      c.linkMeshes.forEach((l) => { l.form = 0; });
+    }
+  };
+
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const linkUp = new THREE.Vector3(0, 1, 0);
+  const linkDir = new THREE.Vector3();
+  let hoveredSpark = null;
+  const updateHover = () => {
+    const c = constellation;
+    if (!c || c.static || !c.rect.visible) {
+      if (hoveredSpark) { hideTip(); hoveredSpark = null; }
+      return;
+    }
+    ndc.set(pointer.x, pointer.y);
+    raycaster.setFromCamera(ndc, camera);
+    const pickable = c.nodes.filter((n) => n.mesh.visible);
+    const hits = raycaster.intersectObjects(pickable.map((n) => n.mesh), false);
+    const hit = hits.length ? pickable[pickable.findIndex((n) => n.mesh === hits[0].object)] : null;
+    c.nodes.forEach((n) => { n.hoverTarget = n === hit ? 1 : 0; });
+    const spark = hit && hit.spark ? hit : null;
+    if (spark !== hoveredSpark) {
+      hoveredSpark = spark;
+      if (spark) showTip(spark);
+      else hideTip();
+    } else if (spark) showTip(spark);
+  };
+  const showTip = (node) => {
+    const c = constellation;
+    if (!c) return;
+    const r = c.rect;
+    const x = r.width / 2 + node.pos.x;
+    const y = r.height / 2 - node.pos.y;
+    c.tip.style.left = `${x.toFixed(0)}px`;
+    c.tip.style.top = `${y.toFixed(0)}px`;
+    c.tipMsg.textContent = node.spark.message;
+    c.tipAuthor.textContent = node.spark.author ? `— ${node.spark.author}` : '';
+    c.tipAuthor.hidden = !node.spark.author;
+    c.tip.hidden = false;
+  };
+  const hideTip = () => {
+    if (constellation && constellation.tip) constellation.tip.hidden = true;
+  };
+
+  const updateConstellation = (dt, t) => {
+    const c = constellation;
+    if (!c || c.static) return;
+    const rect = stageEl.getBoundingClientRect();
+    const visible = rect.bottom > 0 && rect.top < h && rect.width > 0;
+    c.group.visible = visible;
+    c.rect = {
+      x: rect.left + rect.width / 2, y: rect.top + rect.height / 2,
+      width: rect.width, height: rect.height, visible
+    };
+    if (!visible) { hideTip(); hoveredSpark = null; return; }
+
+    // Single source of truth: the value story-engine writes on the stage.
+    const raw = parseFloat(getComputedStyle(stageEl).getPropertyValue('--story-progress'));
+    c.storyProgress = Number.isNaN(raw) ? 0 : Math.min(1, Math.max(0, raw));
+
+    applyStage(Math.round(c.storyProgress * 2), t);
+
+    c.group.position.set(c.rect.x - w / 2, h / 2 - c.rect.y, 0);
+    // Parallax depth: gentler on mobile (-40%).
+    const parallax = mobile ? 0.6 : 1;
+    c.group.position.x += pointer.x * 10 * parallax;
+    c.group.position.y += pointer.y * 8 * parallax;
+    c.group.rotation.z = Math.sin(t * 0.05) * 0.03 + c.storyProgress * 0.06;
+
+    c.nodes.forEach((node) => {
+      if (!node.mesh.visible) return;
+      if (node.moveT < 1) {
+        node.moveT = Math.min(1, node.moveT + dt / 0.72);
+        const e = bez(node.moveT);
+        node.pos.lerpVectors(node.from, node.to, e);
+      }
+      if (node.actFrom >= 0) {
+        const k = Math.min(1, Math.max(0, (t - node.actStart) / 0.8));
+        node.act = node.actFrom + (1 - node.actFrom) * easeOut(k);
+        if (k >= 1) node.actFrom = -1;
+      }
+      node.hover += (node.hoverTarget - node.hover) * easeFor(0.2, dt);
+      const mat = node.mesh.material;
+      mat.emissiveIntensity = 0.22 + 0.38 * node.act + 0.3 * node.hover;
+      const pulse = c.stage === 2 && node.tier === 0 && node.i === 0
+        ? 1 + Math.sin(t * Math.PI * 2 / 1.6) * 0.06 : 1;
+      node.mesh.scale.setScalar(
+        (node.tier === 0 ? 0.15 : node.tier === 1 ? 0.11 : 0.08) * 60 *
+        (1 + 0.15 * node.act) * (1 + 0.15 * node.hover) * pulse
+      );
+      node.mesh.position.copy(node.pos);
+    });
+
+    c.linkMeshes.forEach((l) => {
+      const a = c.nodes[l.a];
+      const b = c.nodes[l.b];
+      const on = a.mesh.visible && b.mesh.visible;
+      l.mesh.visible = on;
+      if (!on) { l.form = 0; return; }
+      // A link forms 0.4s after both of its endpoints are active.
+      if (l.form === 0 && a.act > 0.6 && b.act > 0.6) l.form = 0.0001;
+      if (l.form > 0 && l.form < 1) l.form = Math.min(1, l.form + dt / 0.4);
+      const pulseWave = 0.3 + 0.5 * (0.5 + 0.5 * Math.sin(t * Math.PI));
+      l.mesh.material.opacity = pulseWave * l.form;
+      if (l.form <= 0) { l.mesh.visible = false; return; }
+      const dx = b.pos.x - a.pos.x;
+      const dy = b.pos.y - a.pos.y;
+      const dz = (b.pos.z || 0) - (a.pos.z || 0);
+      const len = Math.max(0.001, Math.sqrt(dx * dx + dy * dy + dz * dz));
+      l.mesh.position.set((a.pos.x + b.pos.x) / 2, (a.pos.y + b.pos.y) / 2, ((a.pos.z || 0) + (b.pos.z || 0)) / 2);
+      l.mesh.scale.set(1, len, 1);
+      linkDir.set(dx, dy, dz).divideScalar(len);
+      l.mesh.quaternion.setFromUnitVectors(linkUp, linkDir);
+    });
+
+    updateHover();
+  };
+
+  // Spark gesture bridge: script.js adds nodes through this contract.
+  window.HEAVEN_WORLD = {
+    addSpark(message, author) {
+      const c = constellation;
+      if (!c || c.static || !message) return false;
+      const free = c.nodes.filter((n) => !n.spark && n.tier === 2);
+      const reuse = free.length ? null : c.nodes.filter((n) => n.spark).sort((x, y) => x.spark.at - y.spark.at)[0];
+      const node = free.length ? free[0] : reuse;
+      if (!node) return false;
+      const angle = Math.random() * Math.PI * 2;
+      const r = (c.layout.ringB || 300) + 30 + Math.random() * 50;
+      node.spark = { message: String(message).slice(0, 140), author: String(author || '').slice(0, 40), at: Date.now() };
+      node.from.copy(node.pos);
+      node.to.set(Math.cos(angle) * r, Math.sin(angle) * r * 0.78, 0);
+      node.moveT = 0;
+      node.actFrom = node.act;
+      node.actStart = 0;
+      node.mesh.visible = true;
+      return true;
+    }
+  };
+
+  buildConstellation();
+
+
   resize();
 
   const clock = new THREE.Clock();
@@ -535,11 +898,23 @@ export function initWorld(host) {
   let elapsed = 0;
   let lastRender = performance.now();
   const renderGap = mobile ? 1000 / 30 : 0;
+
+  // The pause control sets body[data-ambient-motion-paused]; the world must
+  // freeze with the CSS animations instead of drifting on behind them.
+  let motionPaused = document.body?.dataset.ambientMotionPaused === 'true';
+  const pauseObserver = new MutationObserver(() => {
+    motionPaused = document.body.dataset.ambientMotionPaused === 'true';
+  });
+  pauseObserver.observe(document.body, {
+    attributes: true,
+    attributeFilter: ['data-ambient-motion-paused']
+  });
   const easeFor = (rate, dt) => 1 - Math.pow(1 - rate, dt * 60);
   const orbitTarget = new THREE.Vector3();
   const animate = (now) => {
     frame = requestAnimationFrame(animate);
     if (document.hidden) return;
+    if (motionPaused) return;
     const stamp = typeof now === 'number' ? now : performance.now();
     if (renderGap && stamp - lastRender < renderGap) return;
     lastRender = stamp;
@@ -624,8 +999,10 @@ export function initWorld(host) {
       if (data.type === 'core') group.rotation.y += progress * 0.3;
     });
 
+    updateConstellation(dt, t);
+
     bgRenderer.render(bgScene, camera);
-    if (visibleModels) modelRenderer.render(modelScene, camera);
+    if (visibleModels || constellation) modelRenderer.render(modelScene, camera);
   };
 
   const onContextLost = (event) => {
@@ -641,6 +1018,7 @@ export function initWorld(host) {
 
   const dispose = () => {
     cancelAnimationFrame(frame);
+    pauseObserver.disconnect();
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerdown', onPointerDown);
     window.removeEventListener('pointerout', onPointerOut);

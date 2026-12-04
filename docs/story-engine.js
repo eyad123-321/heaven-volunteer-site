@@ -109,6 +109,22 @@ export function initIntro() {
     dot.addEventListener('click', () => jumpTo(Number(dot.dataset.sceneDot) || 0));
   });
 
+  // Keyboard story control: arrows step through stages, Home/End jump.
+  // Bound to the hero itself, so it only responds while focus is inside it.
+  hero.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    if (reduced || sceneCount < 2) return;
+    const target = event.key === 'ArrowLeft' ? current - 1
+      : event.key === 'ArrowRight' ? current + 1
+      : event.key === 'Home' ? 0
+      : sceneCount - 1;
+    const next = clamp(target, 0, sceneCount - 1);
+    if (next === current) return;
+    event.preventDefault();
+    jumpTo(next);
+    dots[next]?.focus();
+  });
+
   // Pointer-responsive lighting and depth, limited to devices with a fine
   // pointer. Values are eased in one loop so the glass moves like a material,
   // not like a cursor readout.

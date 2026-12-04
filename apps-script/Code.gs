@@ -24,6 +24,10 @@ const HEADERS = ['id','name','number','age','email','experience','experienceDeta
 const RATINGS_SHEET_NAME = 'Ratings';
 const RATING_HEADERS = ['id','clientId','rating','note','page','createdAt','updatedAt'];
 
+// Pass-it-on sparks live in their own tab with pre-moderation.
+const SPARKS_SHEET_NAME = 'Sparks';
+const SPARK_HEADERS = ['id','message','author','status','clientId','createdAt','updatedAt'];
+
 // Event Mode, website content and initiatives live in their own tabs.
 const SETTINGS_SHEET_NAME = 'Settings';
 const SETTINGS_HEADERS = ['key','value','updatedAt'];
@@ -89,6 +93,7 @@ function setup() {
   if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
   ensureHeaders_(sheet);
   getRatingsSheet_();
+  getSparksSheet_();
   getSettingsSheet_();
   getEventsSheet_();
   if (!readSetting_('eventMode', null)) writeSetting_('eventMode', Object.assign({}, DEFAULT_EVENT_MODE, { updatedAt: new Date().toISOString() }));
@@ -110,6 +115,14 @@ function getRatingsSheet_() {
   let sheet = ss.getSheetByName(RATINGS_SHEET_NAME);
   if (!sheet) sheet = ss.insertSheet(RATINGS_SHEET_NAME);
   ensureHeaders_(sheet, RATING_HEADERS);
+  return sheet;
+}
+
+function getSparksSheet_() {
+  const ss = getSpreadsheet_();
+  let sheet = ss.getSheetByName(SPARKS_SHEET_NAME);
+  if (!sheet) sheet = ss.insertSheet(SPARKS_SHEET_NAME);
+  ensureHeaders_(sheet, SPARK_HEADERS);
   return sheet;
 }
 
@@ -357,7 +370,7 @@ function waLinkForApp_(app, whatsappNumber) {
 function requireAdmin_(body) {
   const cfg = cfg_();
   const pass = clean_(body.password || body.adminPassword || '');
-  if (!cfg.adminPassword) return { ok: true, cfg };
+  if (!cfg.adminPassword) return { ok: false, error: 'Unauthorized' };
   if (pass !== cfg.adminPassword) return { ok: false, error: 'Unauthorized' };
   return { ok: true, cfg };
 }
@@ -557,6 +570,208 @@ function handleRating_(body) {
   }
   sheet.appendRow([Utilities.getUuid(), clientId, rating, note, page, now, now]);
   return json_({ ok: true });
+}
+
+/** Pass-it-on sparks: validation, burst limit, bounded sheet pruning, public & admin handlers. */
+const MAX_SPARKS_ = 500;
+const MAX_PENDING_SPARKS_ = 200;
+const SPARK_URL_RE_ = /(https?:\/\/|www\.|[a-z0-9-]+\.(com|org|net|io|edu|gov|co|me|ly|eg)\b)/i;
+const SPARK_EMAIL_RE_ = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+const SPARK_PHONE_RE_ = /(?:\+?\d[\d\s\-().]{6,}\d)/;
+const SPARK_HANDLE_RE_ = /(?:^|\s)@[a-z0-9_.]{2,}/i;
+const SPARK_PROFANITY_RE_ = /\b(fuck|shit|bitch|asshole|bastard|slut|whore|cunt|dick|nigger|faggot|retard)\b/i;
+
+function hasDisallowedSparkContent_(text) {
+  if (!text) return '';
+  if (/[<>]/.test(text)) return 'HTML tags are not allowed.';
+  if (SPARK_URL_RE_.test(text) || SPARK_EMAIL_RE_.test(text) || SPARK_PHONE_RE_.test(text) || SPARK_HANDLE_RE_.test(text)) {
+    return 'Links, handles, and contact details are not allowed in sparks.';
+  }
+  if (SPARK_PROFANITY_RE_.test(text)) {
+    return 'Please keep your spark kind and free of offensive language.';
+  }
+  return '';
+}
+
+function validateSpark_(body) {
+  body = body && typeof body === 'object' ? body : {};
+  const errors = {};
+  const message = clean_(body.message).replace(/\s+/g, ' ').trim();
+  const author = clean_(body.author).replace(/\s+/g, ' ').trim();
+  const clientId = clean_(body.clientId).slice(0, 80);
+
+  if (!message || message.length < 3) errors.message = 'Spark message must be at least 3 characters.';
+  else if (message.length > 140) errors.message = 'Spark message must be 140 characters or fewer.';
+  else {
+    const msgIssue = hasDisallowedSparkContent_(message);
+    if (msgIssue) errors.message = msgIssue;
+  }
+
+  if (author.length > 40) errors.author = 'Display name must be 40 characters or fewer.';
+  else if (author) {
+    const authorIssue = hasDisallowedSparkContent_(author);
+    if (authorIssue) errors.author = authorIssue;
+  }
+
+  return {
+    ok: Object.keys(errors).length === 0,
+    errors,
+    data: { message, author, clientId }
+  };
+}
+
+function checkSparkBurstLimit_() {
+  const cache = CacheService.getScriptCache();
+  const key = 'spark_post_burst_v1';
+  const count = Number(cache.get(key) || '0');
+  if (count >= 30) return false;
+  cache.put(key, String(count + 1), 600);
+  return true;
+}
+
+function sparksToObjects_(values) {
+  const [hdr, ...rows] = values;
+  if (!hdr) return [];
+  return rows.map((r, idx) => {
+    const o = { _row: idx + 2 };
+    hdr.forEach((h, i) => { o[h] = r[i] == null ? '' : String(r[i]); });
+    return o;
+  }).filter(o => o.id);
+}
+
+function pruneSparksBeforeInsert_(sheet) {
+  const rows = sparksToObjects_(sheet.getDataRange().getValues());
+  const pending = rows.filter(r => r.status === 'pending').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  if (pending.length >= MAX_PENDING_SPARKS_) {
+    const toDelete = pending.slice(0, pending.length - MAX_PENDING_SPARKS_ + 1).map(r => r._row).sort((a, b) => b - a);
+    toDelete.forEach(rowNum => sheet.deleteRow(rowNum));
+  }
+}
+
+function pruneSparksAfterInsert_(sheet) {
+  const rows = sparksToObjects_(sheet.getDataRange().getValues());
+  if (rows.length <= MAX_SPARKS_) return;
+  const rank = { rejected: 0, pending: 1, approved: 2 };
+  const sorted = rows.slice().sort((a, b) => {
+    const ra = rank[a.status] != null ? rank[a.status] : 1;
+    const rb = rank[b.status] != null ? rank[b.status] : 1;
+    if (ra !== rb) return ra - rb;
+    return a.createdAt.localeCompare(b.createdAt);
+  });
+  const toDelete = sorted.slice(0, rows.length - MAX_SPARKS_).map(r => r._row).sort((a, b) => b - a);
+  toDelete.forEach(rowNum => sheet.deleteRow(rowNum));
+}
+
+function handleSparks_(p) {
+  const rawLimit = parseInt(clean_(p && p.limit) || '5', 10);
+  const limit = Math.min(10, Math.max(1, isNaN(rawLimit) ? 5 : rawLimit));
+  const sheet = getSparksSheet_();
+  const approved = sparksToObjects_(sheet.getDataRange().getValues())
+    .filter(s => s.status === 'approved')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 100);
+  for (let i = approved.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = approved[i];
+    approved[i] = approved[j];
+    approved[j] = tmp;
+  }
+  const sparks = approved.slice(0, limit).map(s => ({
+    id: s.id,
+    message: s.message,
+    author: s.author,
+    createdAt: s.createdAt
+  }));
+  return json_({ ok: true, sparks });
+}
+
+function safeCell_(v) {
+  const s = String(v == null ? '' : v);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+function handleSpark_(body) {
+  const v = validateSpark_(body);
+  if (!v.ok) {
+    return json_({ ok: false, error: v.errors.message || v.errors.author || 'Validation failed', errors: v.errors });
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (!checkSparkBurstLimit_()) {
+      return json_({ ok: false, error: 'Too many requests. Please try again later.' });
+    }
+    const sheet = getSparksSheet_();
+    pruneSparksBeforeInsert_(sheet);
+    const now = new Date().toISOString();
+    const id = Utilities.getUuid();
+    sheet.appendRow([
+      id,
+      safeCell_(v.data.message),
+      safeCell_(v.data.author),
+      'pending',
+      safeCell_(v.data.clientId),
+      now,
+      now
+    ]);
+    pruneSparksAfterInsert_(sheet);
+    return json_({
+      ok: true,
+      spark: { id, message: v.data.message, author: v.data.author, status: 'pending', createdAt: now }
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleAdminSparks_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const filterStatus = clean_(body.status).toLowerCase();
+  const sheet = getSparksSheet_();
+  let sparks = sparksToObjects_(sheet.getDataRange().getValues())
+    .map(s => ({
+      id: s.id,
+      message: s.message,
+      author: s.author,
+      status: s.status || 'pending',
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  if (['pending', 'approved', 'rejected'].includes(filterStatus)) {
+    sparks = sparks.filter(s => s.status === filterStatus);
+  }
+  return json_({ ok: true, sparks: sparks.slice(0, 500) });
+}
+
+function handleSetSparkStatus_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const id = clean_(body.id);
+  const status = clean_(body.status).toLowerCase();
+  if (!['approved', 'rejected', 'pending'].includes(status)) {
+    return json_({ ok: false, error: 'Invalid status' });
+  }
+  const sheet = getSparksSheet_();
+  const row = findRowIndexById_(sheet, id);
+  if (row === -1) return json_({ ok: false, error: 'Not found' });
+  const existing = sheet.getRange(row, 1, 1, SPARK_HEADERS.length).getValues()[0];
+  const now = new Date().toISOString();
+  existing[3] = status;
+  existing[6] = now;
+  sheet.getRange(row, 1, 1, SPARK_HEADERS.length).setValues([existing]);
+  return json_({
+    ok: true,
+    spark: {
+      id: String(existing[0] || ''),
+      message: String(existing[1] || ''),
+      author: String(existing[2] || ''),
+      status,
+      createdAt: String(existing[5] || ''),
+      updatedAt: now
+    }
+  });
 }
 
 /** Admin only: latest ratings plus an average and star breakdown. */
@@ -831,6 +1046,10 @@ function doPost(e) {
     if (action === 'submit') return handleSubmit_(body);
     if (action === 'rating') return handleRating_(body);
     if (action === 'ratings') return handleRatings_(body);
+    if (action === 'spark') return handleSpark_(body);
+    if (action === 'sparks') return handleSparks_(body);
+    if (action === 'adminSparks') return handleAdminSparks_(body);
+    if (action === 'setSparkStatus') return handleSetSparkStatus_(body);
     if (action === 'setStatus') return handleSetStatus_(body);
     if (action === 'resendEmail') return handleResendEmail_(body);
     if (action === 'list') return handleList_(body);
@@ -852,15 +1071,11 @@ function doGet(e) {
   try {
     const p = (e && e.parameter) || {};
     const action = clean_(p.action);
-    if (action === 'list') return handleList_(p);
-    if (action === 'ratings') return handleRatings_(p);
-    if (action === 'publicConfig') return handlePublicConfig_();
-    if (action === 'events') return handleEvents_(p);
-    if (action === 'config') {
-      const auth = requireAdmin_(p);
-      if (!auth.ok) return json_({ ok: false, error: auth.error });
-      return json_({ ok: true, adminEmail: auth.cfg.adminEmail, whatsappNumber: auth.cfg.whatsappNumber, gmailConfigured: true });
+    if (['list', 'ratings', 'adminSparks', 'events', 'config'].includes(action)) {
+      return json_({ ok: false, error: 'Use POST for admin actions.' });
     }
+    if (action === 'sparks') return handleSparks_(p);
+    if (action === 'publicConfig') return handlePublicConfig_();
     if (action === 'ping') return json_({ ok: true, service: 'HEAVEN' });
     return json_({ ok: true, service: 'HEAVEN', message: 'Use POST action=submit or admin actions with password.' });
   } catch (err) {

@@ -74,6 +74,7 @@
         <p class="sidebar-label">Content</p>
         <button type="button" class="side-item" data-view="content"><span class="side-icon" aria-hidden="true">✎</span>Website Content</button>
         <button type="button" class="side-item" data-view="ratings"><span class="side-icon" aria-hidden="true">★</span>Visitor Ratings<em id="side-ratings">0</em></button>
+        <button type="button" class="side-item" data-view="sparks"><span class="side-icon" aria-hidden="true">✧</span>Pass-it-on Sparks<em id="side-sparks">0</em></button>
 
         <p class="sidebar-label">System</p>
         <button type="button" class="side-item" data-view="settings"><span class="side-icon" aria-hidden="true">⚙</span>Settings</button>
@@ -465,6 +466,31 @@
             <span class="empty-icon" aria-hidden="true">★</span>
             <h3>No ratings yet.</h3>
             <p>The prompt appears after a visitor has spent 13 seconds on the public site.</p>
+          </div>
+        </section>
+
+        <!-- ============ SPARKS ============ -->
+        <section class="view" id="view-sparks" data-view-panel="sparks" aria-labelledby="sparks-heading" hidden>
+          <div class="view-head">
+            <div>
+              <p class="view-kicker">Community</p>
+              <h2 id="sparks-heading">Pass-it-on Sparks</h2>
+              <p class="view-lead">Short messages left by visitors. New sparks start pending and appear publicly only after approval.</p>
+            </div>
+            <div class="topbar-actions" id="sparks-filters" role="group" aria-label="Filter sparks by status">
+              <button type="button" class="admin-btn admin-btn-primary" data-spark-filter="pending" aria-pressed="true">Pending</button>
+              <button type="button" class="admin-btn admin-btn-quiet" data-spark-filter="approved" aria-pressed="false">Approved</button>
+              <button type="button" class="admin-btn admin-btn-quiet" data-spark-filter="rejected" aria-pressed="false">Rejected</button>
+              <button type="button" class="admin-btn admin-btn-quiet" data-spark-filter="all" aria-pressed="false">All</button>
+            </div>
+          </div>
+
+          <div class="list-status" id="sparks-status" role="status" aria-live="polite"></div>
+          <div class="ratings-list" id="sparks-list"></div>
+          <div class="empty-state" id="sparks-empty" hidden>
+            <span class="empty-icon" aria-hidden="true">✧</span>
+            <h3>No sparks in this view.</h3>
+            <p>Visitor sparks appear here for moderation before they are shown to others.</p>
           </div>
         </section>
 

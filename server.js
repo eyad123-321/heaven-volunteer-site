@@ -10,9 +10,12 @@ const nodemailer = require('nodemailer');
 const { DatabaseSync } = require('node:sqlite');
 
 const app = express();
-app.set('trust proxy', 1);
+// Rate limiting keys on req.ip, so only trust X-Forwarded-For from a proxy we
+// actually run behind. Direct clients must not be able to spoof their identity.
+app.set('trust proxy', false);
+app.use(express.json());
 const PORT = Number(process.env.PORT || 3000);
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'heaven-admin';
+const ADMIN_PASSWORD = (process.env.ADMIN_PASSWORD || '').trim();
 const ADMIN_WHATSAPP_NUMBER = (process.env.ADMIN_WHATSAPP_NUMBER || '201223572301').replace(/\D/g, '');
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'eyad.mostafa.marzok@gmail.com';
 const GMAIL_USER = process.env.GMAIL_USER || '';
@@ -98,7 +101,26 @@ db.exec(`
     updatedAt TEXT NOT NULL
   );
   CREATE UNIQUE INDEX IF NOT EXISTS idx_ratings_clientId ON ratings(clientId) WHERE clientId <> '';
+  CREATE TABLE IF NOT EXISTS sparks (
+    id TEXT PRIMARY KEY,
+    message TEXT NOT NULL,
+    author TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    clientId TEXT NOT NULL DEFAULT '',
+    clientIp TEXT NOT NULL DEFAULT '',
+    createdAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_sparks_status_createdAt ON sparks(status, createdAt DESC);
 `);
+
+// Migration for existing databases: bind each rating to the IP that created it
+// so updates cannot come from a different, unverified caller.
+try {
+  db.exec(`ALTER TABLE ratings ADD COLUMN clientIp TEXT NOT NULL DEFAULT ''`);
+} catch (_) {
+  // Column already exists.
+}
 
 // Initialize defaults
 function initDefaults() {
@@ -157,6 +179,7 @@ function escapeHtml(str = '') {
 function clean(v) { return typeof v === 'string' ? v.trim() : ''; }
 
 function validatePayload(body) {
+  body = body && typeof body === 'object' ? body : {};
   const errors = {};
   const name = clean(body.name);
   const number = clean(body.number);
@@ -170,12 +193,21 @@ function validatePayload(body) {
   const hearAbout = clean(body.hearAbout);
   const contactPreference = clean(body.contactPreference);
   const consent = clean(body.consent);
+  const skills = Array.isArray(body.skills)
+    ? body.skills.map(value => clean(String(value))).filter(Boolean)
+    : clean(body.skills).split(',').map(value => value.trim()).filter(Boolean);
+  const eventMode = JSON.parse(getSetting('eventMode', { enabled: false }).value || '{}');
+  const eventModeEnabled = eventMode.enabled === true;
+  const eventParticipationChoice = clean(body.eventParticipationChoice).toLowerCase();
+  const eventInterest = clean(body.eventInterest);
+  const eventAvailability = clean(body.eventAvailability);
+  const eventResponseDetails = clean(body.eventResponseDetails);
+  const applicationType = clean(body.application_type);
 
   // Age validation
   let age = 0;
   if (!ageRaw) errors.age = 'Age is required.';
   else if (!Number.isInteger(age = Number(ageRaw)) || age < 10 || age > 100) errors.age = 'Age must be 10-100.';
-  else if (Number(body.application_type) !== 1 && Number(body.application_type) !== 2) errors.application_type = 'Invalid application type.';
 
   if (!name) errors.name = 'Name is required.';
   if (!number) errors.number = 'Number is required.';
@@ -187,7 +219,11 @@ function validatePayload(body) {
   if (!['yes', 'no'].includes(experience)) errors.experience = 'Experience is required.';
   if (experience === 'yes' && !experienceDetails) errors.experienceDetails = 'Experience details required.';
   if (consent !== 'yes') errors.consent = 'Consent is required.';
-  if (!['yes', 'no'].includes(body.eventParticipationChoice)) errors.eventParticipationChoice = 'Event participation choice required.';
+  if (!skills.length) errors.skills = 'Choose at least one role.';
+  if (eventModeEnabled && !['yes', 'no'].includes(eventParticipationChoice)) errors.eventParticipationChoice = 'Event participation choice required.';
+  if (eventModeEnabled && eventParticipationChoice === 'yes' && !eventResponseDetails) errors.eventResponseDetails = 'Please tell us why you would like to participate.';
+  if (eventModeEnabled && eventParticipationChoice === 'yes' && !eventAvailability) errors.eventAvailability = 'Event availability is required.';
+  if (applicationType && !['community', 'volunteer', '1', '2'].includes(applicationType)) errors.application_type = 'Invalid application type.';
 
   return {
     ok: Object.keys(errors).length === 0,
@@ -195,11 +231,16 @@ function validatePayload(body) {
     data: {
       name, number, age, email, experience, experienceDetails,
       more, city, availability, hearAbout,
-      skills: Array.isArray(body.skills) ? body.skills.map(c => String(c)).filter(Boolean).join(', ') : (body.skills ? String(body.skills).split(',').map(s => s.trim()).filter(Boolean).join(', ') : ''),
+      skills: skills.join(', '),
       contactPreference,
       consent,
-      eventParticipationChoice: clean(body.eventParticipationChoice),
-      applicationType: String(body.application_type) || 'community'
+      eventParticipationEnabled: eventModeEnabled && ['yes', 'no'].includes(eventParticipationChoice) ? 'yes' : 'no',
+      eventParticipationChoice: eventModeEnabled ? eventParticipationChoice : '',
+      eventId: eventModeEnabled ? clean(eventMode.initiativeId || body.eventId).slice(0, 80) : '',
+      eventInterest: eventModeEnabled && eventParticipationChoice === 'yes' ? eventInterest.slice(0, 160) : '',
+      eventAvailability: eventModeEnabled && eventParticipationChoice === 'yes' ? eventAvailability.slice(0, 80) : '',
+      eventResponseDetails: eventModeEnabled && eventParticipationChoice === 'yes' ? eventResponseDetails.slice(0, 1000) : '',
+      applicationType: applicationType || 'community'
     }
   };
 }
@@ -212,8 +253,10 @@ function verifyAdminPassword(pass) {
     const actual = crypto.scryptSync(String(pass || ''), salt, 32).toString('hex');
     return actual.length === expected.length && crypto.timingSafeEqual(Buffer.from(actual), Buffer.from(expected));
   }
-  if (!ADMIN_PASSWORD) return true;
-  return String(pass || '') === ADMIN_PASSWORD;
+  if (!ADMIN_PASSWORD) return false; // Fail closed: no password configured means no admin access.
+  const a = crypto.createHash('sha256').update(String(pass || '')).digest();
+  const b = crypto.createHash('sha256').update(ADMIN_PASSWORD).digest();
+  return crypto.timingSafeEqual(a, b);
 }
 
 function auth(req, res, next) {
@@ -330,6 +373,27 @@ function getMailerAndSend(app, subject, html, text) {
   });
 }
 
+function formatDetails(application) {
+  return [
+    'HEAVEN Volunteer Application',
+    `Name: ${application.name}`,
+    `Number: ${application.number}`,
+    `Age: ${application.age}`,
+    `Email: ${application.email}`,
+    `City / area: ${application.city || '-'}`,
+    `Availability: ${application.availability || '-'}`,
+    `Preferred contact: ${application.contactPreference || '-'}`,
+    `Skills: ${application.skills || '-'}`,
+    `Heard about us: ${application.hearAbout || '-'}`,
+    `Experience: ${application.experience === 'yes' ? 'Yes' : 'No'}`,
+    `Experience details: ${application.experience === 'yes' ? (application.experienceDetails || '-') : '-'}`,
+    `About them: ${application.more || '-'}`,
+    `Submitted: ${application.submittedAt}`,
+    `Status: ${application.status}`,
+    `ID: ${application.id}`
+  ].join('\n');
+}
+
 // ===================== API ROUTES =====================
 
 // Health
@@ -346,33 +410,46 @@ app.use((req, res, next) => {
   next();
 });
 
-// Rate limit for submissions
-const submitHits = new Map();
-function rateLimitSubmit(req, res, next) {
-  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').toString().split(',')[0].trim();
-  const now = Date.now();
-  const windowMs = 10 * 60 * 1000;
-  const max = 8;
-  const entry = submitHits.get(ip) || [];
-  const fresh = entry.filter(t => now - t < windowMs);
-  if (fresh.length >= max) return res.status(429).json({ error: 'Too many submissions. Please try again later.' });
-  fresh.push(now);
-  submitHits.set(ip, fresh);
-  next();
+// Rate limiting: buckets keyed by req.ip (never a client-controlled header),
+// with expired entries pruned on every request so the map cannot grow forever.
+function createRateLimiter({ windowMs, max }) {
+  const hits = new Map();
+  return function rateLimit(req, res, next) {
+    const ip = (req.ip || req.socket.remoteAddress || 'unknown').toString();
+    const now = Date.now();
+    for (const [key, times] of hits) {
+      const alive = times.filter(t => now - t < windowMs);
+      if (alive.length) hits.set(key, alive);
+      else hits.delete(key);
+    }
+    const fresh = (hits.get(ip) || []).filter(t => now - t < windowMs);
+    if (fresh.length >= max) return res.status(429).json({ error: 'Too many requests. Please try again later.' });
+    fresh.push(now);
+    hits.set(ip, fresh);
+    next();
+  };
 }
 
+const submitRateLimit = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 8 });
+const ratingRateLimit = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 30 });
+const sparkPostRateLimit = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 5 });
+const sparkGetRateLimit = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 60 });
+const adminRateLimit = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 60 });
+app.use('/api/admin', adminRateLimit);
+
 // Submit application
-app.post('/api/applications', rateLimitSubmit, (req, res) => {
+app.post('/api/applications', submitRateLimit, (req, res) => {
   const v = validatePayload(req.body);
   if (!v.ok) return res.status(400).json({ error: 'Validation failed', errors: v.errors });
 
   const now = new Date().toISOString();
   const appId = crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex');
+  const { applicationType, ...submissionData } = v.data;
 
   const application = {
     id: appId,
-    ...v.data,
-    application_type: v.data.application_type || 'community',
+    ...submissionData,
+    application_type: applicationType,
     status: 'pending',
     submittedAt: now,
     updatedAt: now,
@@ -387,58 +464,15 @@ app.post('/api/applications', rateLimitSubmit, (req, res) => {
 
   db.prepare(`INSERT INTO applications
     (id,name,number,age,email,experience,experienceDetails,more,application_type,city,availability,hearAbout,skills,contactPreference,consent,status,submittedAt,updatedAt,acceptedAt,rejectedAt,acceptanceEmailSentAt,acceptanceEmailError,rejectionEmailSentAt,rejectionEmailError,eventParticipationEnabled,eventParticipationChoice,eventId,eventInterest,eventAvailability,eventResponseDetails,adminNotes)
-    VALUES (@id,@name,@number,@age,@email,@experience,@experienceDetails,@more,@application_type,@city,@availability,@hearAbout,@skills,@contactPreference,@consent,@status,@submittedAt,@updatedAt,@acceptedAt,@rejectedAt,@acceptanceEmailSentAt,@acceptanceEmailError,@rejectionEmailSentAt,@rejectionEmailError,@eventParticipationEnabled,@eventParticipationChoice,@eventId,@eventInterest,@eventAvailability,@eventResponseDetails,@adminNotes`)
-  .run({
-    id: appId,
-    name: v.data.name,
-    number: v.data.number,
-    age: v.data.age,
-    email: v.data.email,
-    experience: v.data.experience,
-    experienceDetails: v.data.experienceDetails,
-    more: v.data.more,
-    application_type: v.data.application_type,
-    city: v.data.city,
-    availability: v.data.availability,
-    hearAbout: v.data.hearAbout,
-    skills: v.data.skills,
-    contactPreference: v.data.contactPreference,
-    consent: v.data.consent,
-    eventParticipationEnabled: v.data.eventParticipationChoice || '',
-    eventParticipationChoice: v.data.eventParticipationChoice || '',
-    eventId: '',
-    eventInterest: v.data.eventParticipationChoice === 'yes' ? '' : '',
-    eventAvailability: v.data.eventParticipationChoice === 'yes' ? '' : '',
-    eventResponseDetails: v.data.eventParticipationChoice === 'yes' ? '' : '',
-    adminNotes: ''
-  });
+    VALUES (@id,@name,@number,@age,@email,@experience,@experienceDetails,@more,@application_type,@city,@availability,@hearAbout,@skills,@contactPreference,@consent,@status,@submittedAt,@updatedAt,@acceptedAt,@rejectedAt,@acceptanceEmailSentAt,@acceptanceEmailError,@rejectionEmailSentAt,@rejectionEmailError,@eventParticipationEnabled,@eventParticipationChoice,@eventId,@eventInterest,@eventAvailability,@eventResponseDetails,@adminNotes)`)
+  .run(application);
 
   // Generate WhatsApp notify link
-  const formatDetails = (app) => [
-    `HEAVEN Volunteer Application`,
-    `Name: ${app.name}`,
-    `Number: ${app.number}`,
-    `Age: ${app.age}`,
-    `Email: ${app.email}`,
-    `City / area: ${app.city || '-'}`,
-    `Availability: ${app.availability || '-'}`,
-    `Preferred contact: ${app.contactPreference || '-'}`,
-    `Skills: ${app.skills || '-'}`,
-    `Heard about us: ${app.hearAbout || '-'}`,
-    `Experience: ${app.experience === 'yes' ? 'Yes' : 'No'}`,
-    `Experience details: ${app.experience === 'yes' ? (app.experienceDetails || '-') : '-'}`,
-    `About them: ${app.more || '-'}`,
-    `Submitted: ${app.submittedAt}`,
-    `Status: ${app.status}`,
-    `ID: ${app.id}`
-  ].join('\n');
-
   const waText = encodeURIComponent(formatDetails(application) + '\n\nPlease confirm or reject this volunteer in the HEAVEN admin dashboard.');
   const waLink = `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${waText}`;
 
   console.log('\n=== NEW HEAVEN APPLICATION ===');
-  console.log(formatDetails(application));
-  console.log('WhatsApp notify link:', waLink);
+  console.log(`Application ${application.id} received (status: ${application.status}, type: ${application.application_type}).`);
   console.log('Admin dashboard:', `${SITE_URL}/admin.html`);
   console.log('==============================\n');
 
@@ -534,8 +568,8 @@ app.post('/api/admin/applications/:id/resend-email', auth, async (req, res) => {
   const sentAtKey = emailType === 'rejection' ? 'rejectionEmailSentAt' : 'acceptanceEmailSentAt';
   const errorKey = emailType === 'rejection' ? 'rejectionEmailError' : 'acceptanceEmailError';
   try {
-    if (emailType === 'rejection') await sendRejectionEmail(appEntry);
-    else await sendAcceptanceEmail(appEntry);
+    const email = emailType === 'rejection' ? sendRejectionEmail(appEntry) : sendAcceptanceEmail(appEntry);
+    await getMailerAndSend(appEntry, email.subject, email.html, email.text);
     appEntry[sentAtKey] = new Date().toISOString();
     appEntry[errorKey] = null;
     appEntry.updatedAt = new Date().toISOString();
@@ -573,6 +607,23 @@ app.get('/api/public-config', (_req, res) => {
     content,
     contact: { whatsappNumber: ADMIN_WHATSAPP_NUMBER }
   });
+});
+
+app.post('/api/admin/event-mode', auth, (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const input = body.eventMode && typeof body.eventMode === 'object' ? body.eventMode : body;
+  const title = clean(input.title).slice(0, 140);
+  if (!title) return res.status(400).json({ error: 'Event Mode title is required.' });
+  const eventMode = {
+    enabled: input.enabled === true,
+    title,
+    description: clean(input.description).slice(0, 600),
+    intro: clean(input.intro).slice(0, 600),
+    initiativeId: clean(input.initiativeId).slice(0, 80),
+    updatedAt: new Date().toISOString()
+  };
+  setSetting('eventMode', eventMode);
+  res.json({ ok: true, eventMode });
 });
 
 // Events CRUD
@@ -658,22 +709,29 @@ app.post('/api/admin/password', auth, (req, res) => {
 });
 
 // Ratings
-app.post('/api/ratings', (req, res) => {
-  const rating = Number(req.body.rating);
+app.post('/api/ratings', ratingRateLimit, (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const rating = Number(body.rating);
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
     return res.status(400).json({ error: 'Rating must be a whole number from 1 to 5.' });
   }
-  const note = clean(req.body.note).slice(0, 280);
-  const page = /^https?:\/\//i.test(clean(req.body.page)) ? clean(req.body.page).slice(0, 300) : '';
-  const clientId = clean(req.body.clientId).slice(0, 80) || crypto.randomUUID();
+  const note = clean(body.note).slice(0, 280);
+  const page = /^https?:\/\//i.test(clean(body.page)) ? clean(body.page).slice(0, 300) : '';
+  const clientId = clean(body.clientId).slice(0, 80) || crypto.randomUUID();
+  const clientIp = (req.ip || req.socket.remoteAddress || '').toString();
   const now = new Date().toISOString();
-  const existing = clientId ? db.prepare('SELECT id FROM ratings WHERE clientId = ?').get(clientId) : null;
+  const existing = clientId ? db.prepare('SELECT id, clientIp FROM ratings WHERE clientId = ?').get(clientId) : null;
   if (existing) {
-    db.prepare('UPDATE ratings SET rating = ?, note = ?, page = ?, updatedAt = ? WHERE id = ?').run(rating, note, page, now, existing.id);
+    // Only the IP that created a rating may update it. A caller supplying
+    // another visitor's clientId gets an ok response but changes nothing.
+    if (existing.clientIp && existing.clientIp !== clientIp) {
+      return res.json({ ok: true, updated: false });
+    }
+    db.prepare('UPDATE ratings SET rating = ?, note = ?, page = ?, clientIp = ?, updatedAt = ? WHERE id = ?').run(rating, note, page, clientIp, now, existing.id);
     return res.json({ ok: true, updated: true });
   }
-  db.prepare('INSERT INTO ratings (id, clientId, rating, note, page, createdAt, updatedAt) VALUES (?,?,?,?,?,?)')
-    .run(crypto.randomUUID(), clientId, rating, note, page, now, now);
+  db.prepare('INSERT INTO ratings (id, clientId, rating, note, page, clientIp, createdAt, updatedAt) VALUES (?,?,?,?,?,?,?,?)')
+    .run(crypto.randomUUID(), clientId, rating, note, page, clientIp, now, now);
   res.json({ ok: true });
 });
 
@@ -686,6 +744,140 @@ app.get('/api/admin/ratings', auth, (_req, res) => {
   res.json({ ok: true, ratings, summary: { count, average: count ? Math.round((total / count) * 10) / 10 : 0, breakdown } });
 });
 
+// ===================== SPARKS (PASS-IT-ON) =====================
+const MAX_SPARKS = 500;
+const MAX_PENDING_SPARKS = 200;
+const SPARK_URL_RE = /(https?:\/\/|www\.|[a-z0-9-]+\.(com|org|net|io|edu|gov|co|me|ly|eg)\b)/i;
+const SPARK_EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+const SPARK_PHONE_RE = /(?:\+?\d[\d\s\-().]{6,}\d)/;
+const SPARK_HANDLE_RE = /(?:^|\s)@[a-z0-9_.]{2,}/i;
+const SPARK_PROFANITY_RE = /\b(fuck|shit|bitch|asshole|bastard|slut|whore|cunt|dick|nigger|faggot|retard)\b/i;
+
+function hasDisallowedSparkContent(text) {
+  if (!text) return '';
+  if (/[<>]/.test(text)) return 'HTML tags are not allowed.';
+  if (SPARK_URL_RE.test(text) || SPARK_EMAIL_RE.test(text) || SPARK_PHONE_RE.test(text) || SPARK_HANDLE_RE.test(text)) {
+    return 'Links, handles, and contact details are not allowed in sparks.';
+  }
+  if (SPARK_PROFANITY_RE.test(text)) {
+    return 'Please keep your spark kind and free of offensive language.';
+  }
+  return '';
+}
+
+function validateSparkPayload(body) {
+  body = body && typeof body === 'object' ? body : {};
+  const errors = {};
+  const message = clean(body.message).replace(/\s+/g, ' ').trim();
+  const author = clean(body.author).replace(/\s+/g, ' ').trim();
+  const clientId = clean(body.clientId).slice(0, 80);
+
+  if (!message || message.length < 3) errors.message = 'Spark message must be at least 3 characters.';
+  else if (message.length > 140) errors.message = 'Spark message must be 140 characters or fewer.';
+  else {
+    const msgIssue = hasDisallowedSparkContent(message);
+    if (msgIssue) errors.message = msgIssue;
+  }
+
+  if (author.length > 40) errors.author = 'Display name must be 40 characters or fewer.';
+  else if (author) {
+    const authorIssue = hasDisallowedSparkContent(author);
+    if (authorIssue) errors.author = authorIssue;
+  }
+
+  return {
+    ok: Object.keys(errors).length === 0,
+    errors,
+    data: { message, author, clientId }
+  };
+}
+
+function pruneSparksBeforeInsert() {
+  const pendingCount = db.prepare("SELECT COUNT(*) AS cnt FROM sparks WHERE status = 'pending'").get().cnt;
+  if (pendingCount >= MAX_PENDING_SPARKS) {
+    const excess = pendingCount - MAX_PENDING_SPARKS + 1;
+    db.prepare(`
+      DELETE FROM sparks WHERE id IN (
+        SELECT id FROM sparks WHERE status = 'pending' ORDER BY createdAt ASC LIMIT ?
+      )
+    `).run(excess);
+  }
+}
+
+function pruneSparksAfterInsert() {
+  const totalCount = db.prepare('SELECT COUNT(*) AS cnt FROM sparks').get().cnt;
+  if (totalCount > MAX_SPARKS) {
+    const excess = totalCount - MAX_SPARKS;
+    db.prepare(`
+      DELETE FROM sparks WHERE id IN (
+        SELECT id FROM sparks
+        ORDER BY CASE status WHEN 'rejected' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END ASC, createdAt ASC
+        LIMIT ?
+      )
+    `).run(excess);
+  }
+}
+
+app.get('/api/sparks', sparkGetRateLimit, (req, res) => {
+  const rawLimit = parseInt(String(req.query.limit || '5'), 10);
+  const limit = Math.min(10, Math.max(1, Number.isFinite(rawLimit) ? rawLimit : 5));
+  const sparks = db.prepare(`
+    SELECT id, message, author, createdAt
+    FROM (
+      SELECT id, message, author, createdAt
+      FROM sparks
+      WHERE status = 'approved'
+      ORDER BY createdAt DESC
+      LIMIT 100
+    )
+    ORDER BY RANDOM()
+    LIMIT ?
+  `).all(limit);
+  res.json({ ok: true, sparks });
+});
+
+app.post('/api/sparks', sparkPostRateLimit, (req, res) => {
+  const v = validateSparkPayload(req.body);
+  if (!v.ok) {
+    return res.status(400).json({ ok: false, error: v.errors.message || v.errors.author || 'Validation failed', errors: v.errors });
+  }
+  const now = new Date().toISOString();
+  const id = crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex');
+  const clientIp = (req.ip || req.socket.remoteAddress || '').toString();
+
+  pruneSparksBeforeInsert();
+  db.prepare(`
+    INSERT INTO sparks (id, message, author, status, clientId, clientIp, createdAt, updatedAt)
+    VALUES (?, ?, ?, 'pending', ?, ?, ?, ?)
+  `).run(id, v.data.message, v.data.author, v.data.clientId, clientIp, now, now);
+  pruneSparksAfterInsert();
+
+  res.status(201).json({
+    ok: true,
+    spark: { id, message: v.data.message, author: v.data.author, status: 'pending', createdAt: now }
+  });
+});
+
+app.get('/api/admin/sparks', auth, (req, res) => {
+  const status = clean(req.query.status).toLowerCase();
+  const sparks = ['pending', 'approved', 'rejected'].includes(status)
+    ? db.prepare('SELECT id, message, author, status, createdAt, updatedAt FROM sparks WHERE status = ? ORDER BY createdAt DESC LIMIT 500').all(status)
+    : db.prepare('SELECT id, message, author, status, createdAt, updatedAt FROM sparks ORDER BY createdAt DESC LIMIT 500').all();
+  res.json({ ok: true, sparks });
+});
+
+app.post('/api/admin/sparks/:id/status', auth, (req, res) => {
+  const status = clean(req.body && req.body.status).toLowerCase();
+  if (!['approved', 'rejected', 'pending'].includes(status)) {
+    return res.status(400).json({ ok: false, error: 'Invalid status' });
+  }
+  const updatedAt = new Date().toISOString();
+  const result = db.prepare('UPDATE sparks SET status = ?, updatedAt = ? WHERE id = ?').run(status, updatedAt, req.params.id);
+  if (!result.changes) return res.status(404).json({ ok: false, error: 'Not found' });
+  const spark = db.prepare('SELECT id, message, author, status, createdAt, updatedAt FROM sparks WHERE id = ?').get(req.params.id);
+  res.json({ ok: true, spark });
+});
+
 // Manage account
 app.post('/api/admin/account/lock', auth, (req, res) => {
   res.json({ ok: true });
@@ -695,7 +887,6 @@ app.post('/api/admin/account/lock', auth, (req, res) => {
 app.listen(PORT, () => {
   console.log(`HEAVEN server running at ${SITE_URL}`);
   console.log(`Admin dashboard: ${SITE_URL}/admin.html`);
-  console.log(`WhatsApp notify number: ${ADMIN_WHATSAPP_NUMBER}`);
-  console.log(`Admin email: ${ADMIN_EMAIL}`);
+  console.log(`Admin contact configured: ${!!(ADMIN_WHATSAPP_NUMBER && ADMIN_EMAIL)}`);
   console.log(`Gmail configured: ${!!(GMAIL_USER && GMAIL_APP_PASSWORD)}`);
 });
