@@ -484,39 +484,84 @@ h3 { font-size: clamp(1.25rem, 2vw, 1.6rem); }
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 1.1rem;
-  padding: 0.7rem 1.2rem;
-  border-radius: 999px;
-  border: 1px solid var(--glass-dark-border);
-  background: var(--glass-dark-bg);
-  -webkit-backdrop-filter: blur(var(--glass-blur-solid));
-  backdrop-filter: blur(var(--glass-blur-solid));
-  box-shadow: var(--shadow-deep);
+  gap: clamp(0.9rem, 2.4vw, 1.7rem);
+  padding: 0.2rem 0.4rem;
 }
-.hero-dots { display: flex; gap: 0.5rem; }
+/* Hairline orbit track: the logo's language. A gold sparkle glides along the
+   line with the story progress; the three stage dots became tiny ticks on it. */
+.hero-orbit-track {
+  position: relative;
+  width: clamp(200px, 26vw, 360px);
+  height: 44px;
+  display: flex;
+  align-items: center;
+}
+.hero-orbit-line {
+  position: absolute;
+  left: 0; right: 0;
+  top: 50%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(230, 215, 184, 0.42) 14%, rgba(230, 215, 184, 0.42) 86%, transparent);
+}
+.hero-progress {
+  position: absolute;
+  left: 0; right: 0;
+  top: 50%;
+  height: 1px;
+  overflow: visible;
+}
+.hero-progress span {
+  display: block;
+  height: 1px;
+  width: 0;
+  background: linear-gradient(90deg, rgba(242, 196, 107, 0.15), var(--gold-soft));
+}
+.hero-orbit-spark {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--story-progress, 0) * 100%);
+  translate: -50% -50%;
+  display: inline-flex;
+  color: var(--gold-soft);
+  filter: drop-shadow(0 0 6px rgba(242, 196, 107, 0.55));
+  animation: hero-spark-glow 3.6s ease-in-out infinite alternate;
+}
+@keyframes hero-spark-glow {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+.hero-dots {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
 .hero-dot {
-  width: 14px; height: 14px;
-  min-width: 44px;
-  min-height: 44px;
-  margin: -15px;
+  position: absolute;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  translate: -50% -50%;
   border: none;
   background: transparent;
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  padding: 0;
 }
-.hero-dot::after {
-  content: "";
-  width: 9px; height: 9px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(230, 215, 184, 0.55);
-  transition: background 0.3s ease, border-color 0.3s ease, transform 0.3s ease;
+.hero-dot:nth-child(1) { left: 0%; }
+.hero-dot:nth-child(2) { left: 50%; }
+.hero-dot:nth-child(3) { left: 100%; }
+.hero-tick {
+  width: 1px;
+  height: 9px;
+  background: rgba(230, 215, 184, 0.55);
+  transition: background 0.3s ease, height 0.3s ease, box-shadow 0.3s ease;
 }
-.hero-dot.is-active::after {
+.hero-dot:hover .hero-tick { background: var(--cream); }
+.hero-dot.is-active .hero-tick {
+  height: 14px;
   background: var(--gold-soft);
-  border-color: var(--gold-soft);
-  transform: scale(1.25);
+  box-shadow: 0 0 8px rgba(242, 196, 107, 0.5);
 }
 .hero-readout {
   display: inline-flex;
@@ -528,40 +573,37 @@ h3 { font-size: clamp(1.25rem, 2vw, 1.6rem); }
   white-space: nowrap;
 }
 .hero-readout span:first-child { color: var(--gold-soft); font-weight: 600; }
-.hero-stage-name { text-transform: uppercase; font-size: 0.72rem; }
-.hero-progress {
-  width: clamp(70px, 10vw, 130px);
-  height: 2px;
-  border-radius: 2px;
-  background: rgba(230, 215, 184, 0.2);
-  overflow: hidden;
+.hero-readout span:first-child::after {
+  content: "·";
+  margin-left: 0.5rem;
+  color: var(--ink-on-dark-muted);
+  font-weight: 400;
 }
-.hero-progress span {
-  display: block;
-  height: 100%;
-  width: 0;
-  background: linear-gradient(90deg, var(--gold-soft), var(--sky));
-}
+.hero-stage-name { text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.22em; }
 .hero-motion-toggle {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
   min-height: 44px;
-  padding: 0.4rem 0.9rem;
+  padding: 0.4rem 0.6rem;
+  border: none;
   border-radius: 999px;
-  border: 1px solid var(--glass-dark-border);
   background: transparent;
-  color: var(--cream);
+  color: var(--ink-on-dark-muted);
   font-size: 0.78rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
+  transition: color 0.3s ease;
 }
-.hero-motion-toggle:hover { border-color: var(--gold-soft); }
+.hero-motion-toggle:hover { color: var(--gold-soft); }
 .hero-skip {
   font-size: 0.78rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
   color: var(--ink-on-dark-muted);
   text-underline-offset: 4px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
 }
 .hero-skip:hover { color: var(--gold-soft); }
 
@@ -1914,9 +1956,13 @@ html.rating-open, body.rating-open { padding-right: var(--rating-scrollbar, 0px)
     max-width: 460px;
     flex-wrap: wrap;
     justify-content: center;
-    row-gap: 0.3rem;
-    border-radius: var(--radius-m);
-    padding: 0.8rem 1rem;
+    row-gap: 0.1rem;
+    padding: 0.2rem 0;
+  }
+  .hero-orbit-track {
+    order: -1;
+    width: 100%;
+    max-width: none;
   }
   .hero-stage-name { display: none; }
   .hero-skip { order: 5; }

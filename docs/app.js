@@ -99,12 +99,12 @@
   }
 
   /* --------------------------------------- lazy progressive engines */
-  import('./story-engine.js?v=20261207-a2').then((m) => m.initIntro()).catch(() => {});
-  import('./motion.js?v=20261207-a2').then((m) => m.initMotion()).catch(() => {});
-  import('./rating-engine.js?v=20261207-a2').then((m) => m.initRating()).catch(() => {});
+  import('./story-engine.js?v=20261207-a3').then((m) => m.initIntro()).catch(() => {});
+  import('./motion.js?v=20261207-a3').then((m) => m.initMotion()).catch(() => {});
+  import('./rating-engine.js?v=20261207-a3').then((m) => m.initRating()).catch(() => {});
 
   const sparkReplay = [];
-  import('./heaven-world.js?v=20261207-a2').then((m) => {
+  import('./heaven-world.js?v=20261207-a3').then((m) => {
     m.initWorld($('hero-world'));
     while (sparkReplay.length) {
       const s = sparkReplay.shift();

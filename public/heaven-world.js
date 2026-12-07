@@ -13,7 +13,34 @@ export function initWorld(host) {
   // symbolic models float above the glass boards without washing out the text.
   const modelHost = document.getElementById('world-models') || host;
   const hosts = [host, modelHost];
-  const setFallback = () => hosts.forEach((el) => el.classList.add('is-fallback'));
+  const setFallback = () => hosts.forEach((el) => {
+    el.classList.add('is-fallback');
+    if (el.dataset.fallbackGalaxy === '1') return;
+    el.dataset.fallbackGalaxy = '1';
+    // Static hint of the galaxy: one tilted elliptical orbit line and one
+    // four-point sparkle, taken from the logo. No motion, ever.
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 600 600');
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
+    const ellipse = document.createElementNS(NS, 'ellipse');
+    ellipse.setAttribute('cx', '300');
+    ellipse.setAttribute('cy', '310');
+    ellipse.setAttribute('rx', '284');
+    ellipse.setAttribute('ry', '104');
+    ellipse.setAttribute('transform', 'rotate(-14 300 310)');
+    ellipse.setAttribute('fill', 'none');
+    ellipse.setAttribute('stroke', 'rgba(242, 196, 107, 0.28)');
+    ellipse.setAttribute('stroke-width', '1');
+    svg.appendChild(ellipse);
+    const sparkle = document.createElementNS(NS, 'path');
+    sparkle.setAttribute('d', 'M472 132 C476 170 485 179 523 183 C485 187 476 196 472 234 C468 196 459 187 421 183 C459 179 468 170 472 132 Z');
+    sparkle.setAttribute('fill', 'rgba(242, 196, 107, 0.5)');
+    svg.appendChild(sparkle);
+    el.appendChild(svg);
+  });
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduced || !window.WebGLRenderingContext) {
@@ -119,24 +146,103 @@ export function initWorld(host) {
   // Living background: two particle fields + slow aurora sprites.
   const bg = new THREE.Group();
   bgScene.add(bg);
-  const makeStars = (count, color, size, opacity) => {
+  // Calm galaxy: the random starfield is gone. Stars drift along two to three
+  // tilted elliptical orbit bands, echoing the logo's orbit ellipse. Per-star
+  // orbit parameters live in typed arrays; positions are rewritten on the CPU
+  // each frame but each band is still a single THREE.Points draw call.
+  const galaxy = new THREE.Group();
+  galaxy.rotation.set(0.52, -0.16, 0.06);
+  bg.add(galaxy);
+  const BAND_DEFS = [
+    { count: mobile ? 110 : 300, radius: 0.97, squash: 0.36, speed: 0.05, spread: 0.055, color: 0xdff2ff, size: 1.6, opacity: 0.5 },
+    { count: mobile ? 90 : 240, radius: 0.76, squash: 0.31, speed: -0.037, spread: 0.045, color: 0xf2c46b, size: 1.9, opacity: 0.4 },
+    { count: mobile ? 60 : 180, radius: 0.56, squash: 0.27, speed: 0.026, spread: 0.04, color: 0xdff2ff, size: 1.4, opacity: 0.34 }
+  ];
+  const bands = BAND_DEFS.map((def) => {
+    const count = def.count;
     const positions = new Float32Array(count * 3);
+    const params = new Float32Array(count * 4); // angle0, angular speed, a, b
     for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 2.15;
-      positions[i * 3 + 1] = (Math.random() - 0.5) * 2.15;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 0.7;
+      const a = def.radius * (1 + (Math.random() - 0.5) * 2 * def.spread);
+      const b = a * def.squash * (1 + (Math.random() - 0.5) * def.spread);
+      params[i * 4] = Math.random() * Math.PI * 2;
+      params[i * 4 + 1] = def.speed * (0.7 + Math.random() * 0.6);
+      params[i * 4 + 2] = a;
+      params[i * 4 + 3] = b;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 0.08;
     }
     const geometry = track(new THREE.BufferGeometry());
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const material = track(new THREE.PointsMaterial({
-      color, size, transparent: true, opacity, depthWrite: false,
-      sizeAttenuation: false, blending: THREE.AdditiveBlending
+      color: def.color, size: def.size, transparent: true, opacity: def.opacity,
+      depthWrite: false, sizeAttenuation: false, blending: THREE.AdditiveBlending
     }));
-    return new THREE.Points(geometry, material);
+    const points = new THREE.Points(geometry, material);
+    points.userData = { params, positions };
+    galaxy.add(points);
+    return points;
+  });
+  const updateGalaxy = (t) => {
+    bands.forEach((points) => {
+      const { params, positions } = points.userData;
+      const count = params.length / 4;
+      for (let i = 0; i < count; i++) {
+        const angle = params[i * 4] + t * params[i * 4 + 1];
+        positions[i * 3] = Math.cos(angle) * params[i * 4 + 2];
+        positions[i * 3 + 1] = Math.sin(angle) * params[i * 4 + 3];
+      }
+      points.geometry.attributes.position.needsUpdate = true;
+    });
   };
-  const stars = makeStars(mobile ? 260 : 720, 0xdff2ff, 1.5, 0.52);
-  const warmStars = makeStars(mobile ? 100 : 280, 0xf2c46b, 2.1, 0.35);
-  bg.add(stars, warmStars);
+
+  // Four-point sparkle stars, the logo's shape: long vertical points, drawn
+  // once into a small canvas texture. They only twinkle in opacity and scale.
+  const sparkleCanvas = document.createElement('canvas');
+  sparkleCanvas.width = 128;
+  sparkleCanvas.height = 128;
+  const sparkleCtx = sparkleCanvas.getContext('2d');
+  if (sparkleCtx) {
+    sparkleCtx.translate(64, 64);
+    const grad = sparkleCtx.createRadialGradient(0, 0, 0, 0, 0, 62);
+    grad.addColorStop(0, 'rgba(255, 250, 235, 0.95)');
+    grad.addColorStop(0.25, 'rgba(242, 196, 107, 0.55)');
+    grad.addColorStop(1, 'rgba(242, 196, 107, 0)');
+    sparkleCtx.fillStyle = grad;
+    sparkleCtx.beginPath();
+    sparkleCtx.moveTo(0, -62);
+    sparkleCtx.quadraticCurveTo(4, -8, 26, 0);
+    sparkleCtx.quadraticCurveTo(4, 8, 0, 62);
+    sparkleCtx.quadraticCurveTo(-4, 8, -26, 0);
+    sparkleCtx.quadraticCurveTo(-4, -8, 0, -62);
+    sparkleCtx.fill();
+  }
+  const sparkleTexture = track(new THREE.CanvasTexture(sparkleCanvas));
+  const sparkles = [];
+  [
+    { x: 0.52, y: 0.4, z: 0.1, scale: 0.085, phase: 0, speed: 0.5, tint: 0xf2c46b },
+    { x: -0.6, y: 0.18, z: 0.05, scale: 0.055, phase: 2.1, speed: 0.38, tint: 0xfff4d8 },
+    { x: 0.2, y: -0.42, z: 0, scale: 0.045, phase: 4.2, speed: 0.44, tint: 0xf2c46b },
+    { x: -0.18, y: 0.62, z: 0.08, scale: 0.06, phase: 1.2, speed: 0.32, tint: 0xdff2ff }
+  ].forEach((def) => {
+    const material = track(new THREE.SpriteMaterial({
+      map: sparkleTexture, color: def.tint, transparent: true, opacity: 0.75,
+      depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    const sprite = new THREE.Sprite(material);
+    sprite.position.set(def.x, def.y, def.z);
+    sprite.scale.setScalar(def.scale);
+    sprite.userData = def;
+    bg.add(sprite);
+    sparkles.push(sprite);
+  });
+  const updateSparkles = (t) => {
+    sparkles.forEach((sprite) => {
+      const d = sprite.userData;
+      sprite.material.opacity = 0.72 + Math.sin(t * d.speed + d.phase) * 0.26;
+      const s = d.scale * (0.9 + Math.sin(t * d.speed + d.phase) * 0.1);
+      sprite.scale.set(s, s, 1);
+    });
+  };
   const auroras = [
     glowSprite(0x4fb3ee, 1.35, 0.2),
     glowSprite(0xf2c46b, 1.05, 0.14),
@@ -559,8 +665,8 @@ export function initWorld(host) {
     bg.rotation.z = Math.sin(t * 0.05 + progress * Math.PI) * 0.055;
     bg.position.x += (pointer.x * 0.045 - bg.position.x) * slowEase;
     bg.position.y += ((0.5 - progress) * 0.13 - pointer.y * 0.035 - bg.position.y) * slowEase;
-    stars.rotation.z = t * 0.004 + progress * 0.1;
-    warmStars.rotation.z = -t * 0.003 + progress * 0.14;
+    updateGalaxy(t);
+    updateSparkles(t);
     const driftEase = easeFor(0.02, dt);
     auroras.forEach((sprite, i) => {
       sprite.position.x += (Math.sin(t * 0.11 + i * 2.1) * 0.34 - sprite.position.x) * driftEase;
