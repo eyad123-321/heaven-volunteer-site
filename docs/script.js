@@ -134,26 +134,21 @@
   /* ------------------------------------------------------------
      Motion engines (progressive enhancement)
      ------------------------------------------------------------ */
-  import('./scroll-engine.js').then((module) => module.initSmoothScroll()).catch(() => {});
-  Promise.all([
-    import('./story-engine.js?v=20261204-full-reset'),
-    import('./interaction-engine.js')
-  ]).then(([storyModule, interactionModule]) => {
-    storyModule.initIntro();
-    interactionModule.initInteractions();
-  }).catch(() => {});
-  import('./rating-engine.js?v=20261204-full-reset-r2').then((module) => module.initRating()).catch(() => {});
+  // Native scrolling is intentional: no smooth-scroll library, no scroll trap.
+  import('./background-engine.js?v=20261205-atrium-r1').then((module) => module.initBackground()).catch(() => {});
+  import('./interaction-engine.js?v=20261205-atrium-r1').then((module) => module.initInteractions()).catch(() => {});
+  import('./rating-engine.js?v=20261205-atrium-r1').then((module) => module.initRating()).catch(() => {});
 
-  // The hero halo is decorative: start it only after first paint, on idle.
-  const startHero3d = () => {
+  // The hero constellation is decorative: start it after first paint, on idle.
+  const startHero = () => {
     const run = () => {
-      import('./hero-3d.js?v=20261204-hero-3d').then((module) => module.initHero3d()).catch(() => {});
+      import('./hero-3d.js?v=20261205-atrium-r1').then((module) => module.initHero3d()).catch(() => {});
     };
-    if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 3000 });
-    else setTimeout(run, 1200);
+    if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 2500 });
+    else setTimeout(run, 900);
   };
-  if (document.readyState === 'complete') startHero3d();
-  else window.addEventListener('load', startHero3d, { once: true });
+  if (document.readyState === 'complete') startHero();
+  else window.addEventListener('load', startHero, { once: true });
 
   /* ------------------------------------------------------------
      Public configuration: events, event mode and editable copy
