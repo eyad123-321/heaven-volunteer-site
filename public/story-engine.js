@@ -81,14 +81,16 @@ export function initIntro() {
     const nearest = Math.round(story);
     setActive(nearest);
 
-    // Each scene rises from below, holds at centre, then exits upward. The
-    // incoming and outgoing frames overlap for one beat so the story reads as
+    // Scenes crossfade gently: the incoming and outgoing frames overlap for
+    // one beat, with only a small vertical drift so the story reads as calm
     // continuous motion rather than a slideshow of fades.
     scenes.forEach((scene, index) => {
       const distance = index - story;
-      const near = clamp(1 - Math.abs(distance) * 0.9, 0, 1);
+      // Falloff reaches zero at a full scene away, so a resting stage never
+      // shows its neighbour's text through the crossfade.
+      const near = clamp(1.05 - Math.abs(distance) * 1.05, 0, 1);
       const eased = smooth(near);
-      setSceneState(index, eased, distance * 54, 0.985 + eased * 0.015);
+      setSceneState(index, eased, distance * 26, 0.99 + eased * 0.01);
     });
   };
 

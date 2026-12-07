@@ -20,7 +20,7 @@
   <link rel="icon" href="assets/logo.jpg" type="image/jpeg">
   <link rel="sitemap" href="sitemap.xml" type="application/xml" title="Sitemap">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
-  <link rel="stylesheet" href="styles.css?v=20261205-atrium-r1">
+  <link rel="stylesheet" href="site.css?v=20261207-a2">
   <script>document.documentElement.classList.add('js');</script>
   <script type="application/ld+json">
     {
@@ -43,11 +43,9 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
-  <canvas class="ambient-canvas" id="ambient-canvas" aria-hidden="true"></canvas>
-  <div class="page-grain" aria-hidden="true"></div>
+  <div class="page-progress" id="scroll-progress" aria-hidden="true"></div>
 
-  <header class="site-header" id="site-header">
+  <header class="topbar" id="site-header">
     <a class="brand" href="#home">
       <img src="assets/logo.jpg" alt="" class="brand-mark" width="800" height="800" decoding="async">
       <span class="brand-text">
@@ -55,428 +53,356 @@
         <small>Volunteer community</small>
       </span>
     </a>
-
     <button class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
       <span></span><span></span><span></span>
     </button>
-
-    <nav class="site-nav" id="site-nav" aria-label="Main navigation">
+    <nav class="topnav" id="site-nav" aria-label="Main navigation">
       <a href="#home">Home</a>
+      <a href="#philosophy">Philosophy</a>
       <a href="#about">Who we are</a>
+      <a href="#community">Community</a>
+      <a href="#journey">Journey</a>
       <a href="#opportunities">Opportunities</a>
+      <a href="#impact">Impact</a>
       <a href="#events">Events</a>
-      <a href="#join" class="nav-cta">Join Heaven</a>
+      <a href="#join" class="topnav-cta">Join</a>
     </nav>
   </header>
 
-  <nav class="section-rail" id="section-rail" aria-label="Page sections">
-    <a href="#home" data-label="Home" aria-current="location"><span></span></a>
-    <a href="#philosophy" data-label="Philosophy"><span></span></a>
-    <a href="#about" data-label="Who we are"><span></span></a>
-    <a href="#community" data-label="Community"><span></span></a>
-    <a href="#journey" data-label="Journey"><span></span></a>
-    <a href="#opportunities" data-label="Opportunities"><span></span></a>
-    <a href="#impact" data-label="Impact"><span></span></a>
-    <a href="#events" data-label="Events"><span></span></a>
-    <a href="#join" data-label="Join"><span></span></a>
-  </nav>
-
   <main id="main">
-    <!-- Hero: an editorial cover, not a scroll trap. -->
-    <section class="hero" id="home" data-bg="dark" aria-label="HEAVEN introduction">
-      <div class="hero-wash" aria-hidden="true"></div>
 
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <p class="eyebrow hero-eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>A volunteer community · Cairo</p>
-
-          <h1 class="hero-title" data-content="heroTitle">Make room for <em>more good</em> in someone’s day.</h1>
-
-          <p class="hero-lead" data-content="heroLead">
-            HEAVEN brings caring people together to offer companionship, creative moments and practical support where it matters.
-          </p>
-
-          <div class="hero-actions">
-            <a href="#join" class="btn btn-primary">Find your place</a>
-            <a href="#opportunities" class="btn btn-ghost-light">Explore ways to help</a>
-          </div>
-
-          <dl class="hero-meta">
-            <div><dt><span>01</span>Companionship</dt><dd>Unhurried time with people in care.</dd></div>
-            <div><dt><span>02</span>Creative play</dt><dd>Small moments that change a day.</dd></div>
-            <div><dt><span>03</span>Shared growth</dt><dd>Young people and ideas, growing together.</dd></div>
-          </dl>
+    <!-- ==================== HERO — the opening story ==================== -->
+    <section class="hero" id="home" data-stage="0" data-bg="dark" aria-label="HEAVEN opening story">
+      <div class="hero-stage" id="hero-stage">
+        <div class="hero-atmos" aria-hidden="true">
+          <span class="hero-orbit hero-orbit-a"></span>
+          <span class="hero-orbit hero-orbit-b"></span>
+          <span class="hero-orbit hero-orbit-c"></span>
+          <span class="hero-glow"></span>
         </div>
 
-        <div class="hero-art" id="hero-3d" aria-hidden="true">
-          <div class="hero-glow"></div>
+        <div class="hero-world" id="hero-world" aria-hidden="true"></div>
 
-          <div class="constellation" id="hero-constellation">
-            <svg class="constellation-svg" viewBox="0 0 640 640" focusable="false">
-              <g class="constellation-rings">
-                <circle class="ring ring-a" cx="320" cy="320" r="182"></circle>
-                <circle class="ring ring-b" cx="320" cy="320" r="248"></circle>
-                <circle class="ring ring-c" cx="320" cy="320" r="300"></circle>
-              </g>
-              <g class="constellation-links">
-                <path d="M320 72 L438 154 L522 268 L488 408 L372 520 L240 496 L146 386 L158 232 Z"></path>
-                <path d="M320 72 L240 496 M438 154 L146 386 M522 268 L158 232 M488 408 L158 232 M372 520 L158 232"></path>
-              </g>
-              <g class="constellation-nodes">
-                <circle class="node node-a" cx="320" cy="72" r="5"></circle>
-                <circle class="node node-b" cx="438" cy="154" r="4"></circle>
-                <circle class="node node-c" cx="522" cy="268" r="3.4"></circle>
-                <circle class="node node-d" cx="488" cy="408" r="4.6"></circle>
-                <circle class="node node-e" cx="372" cy="520" r="3.6"></circle>
-                <circle class="node node-f" cx="240" cy="496" r="4.2"></circle>
-                <circle class="node node-g" cx="146" cy="386" r="3.2"></circle>
-                <circle class="node node-h" cx="158" cy="232" r="5"></circle>
-                <circle class="node node-i" cx="320" cy="320" r="0"></circle>
-              </g>
-            </svg>
+        <div class="hero-emblem" aria-hidden="true">
+          <span class="hero-emblem-ring"></span>
+          <img src="assets/logo.jpg" alt="" width="800" height="800" decoding="async">
+          <span class="hero-emblem-caption">Est. in kindness</span>
+        </div>
 
-            <div class="hero-disc">
-              <span class="disc-halo"></span>
-              <img src="assets/logo.jpg" alt="" width="800" height="800" decoding="async">
-              <span class="disc-word">HEAVEN</span>
+        <div class="hero-scenes">
+          <div class="hero-scene is-active" data-scene="0" data-stage-label="Beginning">
+            <p class="kicker kicker-light"><span class="kicker-dot"></span>A community that shows up</p>
+            <h1 class="hero-title">Make room for <em>more good</em> in someone&rsquo;s day.</h1>
+            <p class="hero-lead">HEAVEN brings caring people together to offer companionship, creative moments and practical support where it matters.</p>
+            <div class="hero-actions">
+              <a href="#join" class="btn btn-solid">Find your place</a>
+              <a href="#opportunities" class="btn btn-line-light">Explore ways to help</a>
             </div>
-
-            <span class="constellation-label label-a">Listen</span>
-            <span class="constellation-label label-b">Make</span>
-            <span class="constellation-label label-c">Show up</span>
-            <span class="constellation-label label-d">Grow</span>
+            <p class="hero-hint"><span class="hero-hint-line" aria-hidden="true"></span> Scroll to see how it works</p>
           </div>
 
-          <p class="hero-art-caption"><span>Connected minds</span><span>Est. in kindness</span></p>
+          <div class="hero-scene" data-scene="1" data-stage-label="Find your kind of care">
+            <p class="kicker kicker-light"><span class="kicker-dot"></span>Bring what you have</p>
+            <h2 class="hero-title">There&rsquo;s a place for your kind of care.</h2>
+            <p class="hero-lead">Listen, make, organise, tell stories or simply show up. We&rsquo;ll help you find a thoughtful way to contribute.</p>
+            <div class="hero-chips">
+              <span>Companionship</span><span>Creative arts</span><span>Listening</span><span>Events</span><span>Storytelling</span><span>Small business</span>
+            </div>
+          </div>
+
+          <div class="hero-scene" data-scene="2" data-stage-label="Start with a conversation">
+            <p class="kicker kicker-light"><span class="kicker-dot"></span>Your first step</p>
+            <h2 class="hero-title">Start with a conversation. Grow from there.</h2>
+            <p class="hero-lead">Tell us what matters to you. The HEAVEN team reads every application and helps you find a role that feels right.</p>
+            <div class="hero-actions">
+              <a href="#join" class="btn btn-solid">Start your application</a>
+              <a href="#journey" class="btn btn-line-light">See the steps</a>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div class="container hero-foot">
-        <a class="hero-scroll" href="#philosophy">
-          <span class="hero-scroll-line" aria-hidden="true"></span>
-          <span>Scroll to explore</span>
-        </a>
-        <p class="hero-est">Cairo · Egypt — A community of connected minds</p>
-      </div>
-
-      <div class="hero-marquee" aria-hidden="true">
-        <div class="marquee-track">
-          <span>Companionship</span><i>✦</i><span>Presence</span><i>✦</i><span>Dignity</span><i>✦</i><span>Play</span><i>✦</i><span>Growth</span><i>✦</i>
-          <span>Companionship</span><i>✦</i><span>Presence</span><i>✦</i><span>Dignity</span><i>✦</i><span>Play</span><i>✦</i><span>Growth</span><i>✦</i>
+        <div class="hero-hud" aria-label="Opening story controls">
+          <div class="hero-dots" role="group" aria-label="Jump to a story stage">
+            <button class="hero-dot is-active" type="button" data-scene-dot="0" aria-label="Stage 1: Beginning" aria-current="true"></button>
+            <button class="hero-dot" type="button" data-scene-dot="1" aria-label="Stage 2: Find your kind of care"></button>
+            <button class="hero-dot" type="button" data-scene-dot="2" aria-label="Stage 3: Start with a conversation"></button>
+          </div>
+          <div class="hero-readout" aria-live="polite">
+            <span id="hero-stage-index">01</span>
+            <span class="hero-stage-name" id="hero-stage-name">Beginning</span>
+          </div>
+          <div class="hero-progress" aria-hidden="true"><span id="hero-progress-bar"></span></div>
+          <button class="hero-motion-toggle" type="button" id="hero-motion-toggle" aria-pressed="false" aria-label="Pause ambient motion" hidden>
+            <span class="action-ico" aria-hidden="true">II</span>
+            <span class="action-txt" data-motion-label>Pause</span>
+          </button>
+          <a class="hero-skip" href="#philosophy">Skip the story</a>
         </div>
       </div>
     </section>
 
-    <section class="ledger-band" aria-label="How HEAVEN shows up">
-      <div class="container ledger-grid">
-        <p class="band-kicker">Where we show up</p>
-        <div class="ledger-item">
-          <span class="ledger-num">01</span>
-          <h2>Companionship</h2>
-          <p>Unhurried visits and conversation in approved care settings.</p>
-        </div>
-        <div class="ledger-item">
-          <span class="ledger-num">02</span>
-          <h2>Creative play</h2>
-          <p>Art, music, games and stories that turn a quiet day into a good one.</p>
-        </div>
-        <div class="ledger-item">
-          <span class="ledger-num">03</span>
-          <h2>Practical help</h2>
-          <p>Skills and hands for small projects and ideas that want to grow.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============================================================
-         PHILOSOPHY
-         ============================================================ -->
-    <section class="section philosophy-section" id="philosophy" data-bg="light">
-      <div class="container philosophy-grid">
-        <div class="philosophy-lead reveal">
-          <p class="section-kicker">Our philosophy</p>
-          <h2 class="section-title" data-content="philosophyTitle">Care is not a grand gesture. It is a series of small, faithful ones.</h2>
-          <p class="section-lead" data-content="philosophyLead">
-            We believe dignity lives in ordinary moments: someone remembering your name, sitting with you, asking what you love, or helping you take one hopeful step.
-          </p>
+    <!-- ==================== PHILOSOPHY ==================== -->
+    <section class="band band-philosophy" id="philosophy">
+      <div class="shell philosophy-grid">
+        <div class="philosophy-lead" data-motion="rise">
+          <p class="kicker">01 — Our philosophy</p>
+          <h2 class="display" data-content="philosophyTitle" data-motion="split">Care is not a grand gesture. It is a series of small, faithful ones.</h2>
+          <p class="band-lead" data-content="philosophyLead">We believe dignity lives in ordinary moments: someone remembering your name, sitting with you, asking what you love, or helping you take one hopeful step.</p>
         </div>
         <div class="philosophy-points">
-          <article class="philosophy-point reveal delay-1">
-            <span>01</span>
+          <article class="philosophy-point" data-motion="rise" data-motion-delay="0.08">
+            <span class="point-num">01</span>
             <h3>Presence first</h3>
             <p>We come to be with people, not to perform for them. Listening is the work.</p>
           </article>
-          <article class="philosophy-point reveal delay-2">
-            <span>02</span>
+          <article class="philosophy-point" data-motion="rise" data-motion-delay="0.16">
+            <span class="point-num">02</span>
             <h3>Dignity always</h3>
             <p>Privacy, consent and respect guide every visit, every story and every photograph.</p>
           </article>
-          <article class="philosophy-point reveal delay-3">
-            <span>03</span>
+          <article class="philosophy-point" data-motion="rise" data-motion-delay="0.24">
+            <span class="point-num">03</span>
             <h3>Growth together</h3>
             <p>Young people grow by serving. Small ideas grow when someone believes in them.</p>
           </article>
         </div>
       </div>
-      <div class="philosophy-marquee" aria-hidden="true">
-        <span>Small acts of kindness. Big moments of happiness.</span>
+      <div class="marquee" aria-hidden="true">
+        <div class="marquee-track"><span>Small acts of kindness.</span><span>Big moments of happiness.</span><span>Small acts of kindness.</span><span>Big moments of happiness.</span></div>
       </div>
     </section>
 
-    <!-- ============================================================
-         WHO WE ARE
-         ============================================================ -->
-    <section class="section about-section" id="about" data-bg="dark">
-      <div class="container about-grid">
-        <div class="about-visual reveal">
-          <div class="about-frame tilt-card">
+    <!-- ==================== WHO WE ARE ==================== -->
+    <section class="band band-dark band-about" id="about" data-bg="dark">
+      <div class="shell about-grid">
+        <div class="about-visual" data-motion="rise">
+          <div class="about-frame">
+            <span class="about-orbit" aria-hidden="true"></span>
             <img src="assets/logo.jpg" alt="The HEAVEN community emblem" width="800" height="800" loading="lazy" decoding="async">
-            <div class="about-frame-caption">
+            <div class="about-caption">
               <span>Our promise</span>
               <p>To make people feel loved, seen and genuinely accompanied.</p>
             </div>
           </div>
-          <div class="about-orbit" aria-hidden="true"></div>
         </div>
-
-        <div class="about-copy reveal delay-1">
-          <p class="section-kicker section-kicker-light">Who we are</p>
-          <h2 class="section-title">A volunteer community that shows up where it matters.</h2>
-          <p class="section-lead">
-            HEAVEN began with a simple belief: people in hard moments deserve more than treatment — they deserve to feel remembered, included and happy.
-          </p>
-          <p class="body-copy">
-            We spend time with patients and children in care settings, creating moments of play, conversation and calm. We also gather young people with ideas and match their talent to real needs — including small businesses and community projects that want to grow with integrity.
-          </p>
-          <p class="body-copy">
-            We are not a clinical service. We do not replace medical care. We work alongside approved settings, with clear boundaries, consent and safeguarding at the centre of everything we do.
-          </p>
-          <div class="about-checks">
-            <div><span>✓</span><p>Companionship and happiness in care spaces.</p></div>
-            <div><span>✓</span><p>Every kind heart is welcome — experience is a bonus.</p></div>
-            <div><span>✓</span><p>Ideas and small projects are taken seriously.</p></div>
-          </div>
+        <div class="about-copy" data-motion="rise" data-motion-delay="0.12">
+          <p class="kicker kicker-light">02 — Who we are</p>
+          <h2 class="display" data-motion="split">A volunteer community that shows up where it matters.</h2>
+          <p class="band-lead">HEAVEN began with a simple belief: people in hard moments deserve more than treatment — they deserve to feel remembered, included and happy.</p>
+          <p class="prose">We spend time with patients and children in care settings, creating moments of play, conversation and calm. We also gather young people with ideas and match their talent to real needs — including small businesses and community projects that want to grow with integrity.</p>
+          <p class="prose">We are not a clinical service. We do not replace medical care. We work alongside approved settings, with clear boundaries, consent and safeguarding at the centre of everything we do.</p>
+          <ul class="about-checks">
+            <li><span aria-hidden="true">✓</span>Companionship and happiness in care spaces.</li>
+            <li><span aria-hidden="true">✓</span>Every kind heart is welcome — experience is a bonus.</li>
+            <li><span aria-hidden="true">✓</span>Ideas and small projects are taken seriously.</li>
+          </ul>
         </div>
       </div>
     </section>
 
-    <!-- ============================================================
-         WHO BELONGS HERE
-         ============================================================ -->
-    <section class="section community-section" id="community" data-bg="light">
-      <div class="container">
-        <div class="section-heading reveal">
-          <p class="section-kicker">Who belongs here</p>
-          <h2 class="section-title">You do not have to arrive polished.</h2>
-          <p class="section-lead">Come as you are. These are the kinds of people who tend to find a home in HEAVEN.</p>
+    <!-- ==================== COMMUNITY ==================== -->
+    <section class="band band-community" id="community">
+      <div class="shell">
+        <div class="band-heading" data-motion="rise">
+          <p class="kicker">03 — Who belongs here</p>
+          <h2 class="display" data-motion="split">You do not have to arrive polished.</h2>
+          <p class="band-lead">Come as you are. These are the kinds of people who tend to find a home in HEAVEN.</p>
         </div>
 
         <div class="archetype-grid">
-          <article class="archetype-card tilt-card reveal">
-            <span class="archetype-number">01</span>
-            <span class="archetype-icon" aria-hidden="true"><i>L</i></span>
+          <article class="archetype-card" data-motion="rise">
+            <span class="card-num">01</span>
             <h3>The Listener</h3>
             <p>You are patient, calm and comfortable with silence. You make people feel heard without rushing them.</p>
-            <span class="archetype-tag">Companionship · emotional support</span>
+            <span class="card-tag">Companionship · emotional support</span>
           </article>
-          <article class="archetype-card tilt-card reveal delay-1">
-            <span class="archetype-number">02</span>
-            <span class="archetype-icon" aria-hidden="true"><i>M</i></span>
+          <article class="archetype-card" data-motion="rise" data-motion-delay="0.08">
+            <span class="card-num">02</span>
             <h3>The Maker</h3>
             <p>You draw, sing, build, write or craft. You bring colour and play into spaces that can feel grey.</p>
-            <span class="archetype-tag">Creative arts · children's activities</span>
+            <span class="card-tag">Creative arts · children's activities</span>
           </article>
-          <article class="archetype-card tilt-card reveal delay-2">
-            <span class="archetype-number">03</span>
-            <span class="archetype-icon" aria-hidden="true"><i>O</i></span>
+          <article class="archetype-card" data-motion="rise" data-motion-delay="0.16">
+            <span class="card-num">03</span>
             <h3>The Organiser</h3>
             <p>You notice what needs doing and quietly make it happen. You are the steady hands behind a good day.</p>
-            <span class="archetype-tag">Events · logistics · coordination</span>
+            <span class="card-tag">Events · logistics · coordination</span>
           </article>
-          <article class="archetype-card tilt-card reveal delay-3">
-            <span class="archetype-number">04</span>
-            <span class="archetype-icon" aria-hidden="true"><i>S</i></span>
+          <article class="archetype-card" data-motion="rise" data-motion-delay="0.24">
+            <span class="card-num">04</span>
             <h3>The Storyteller</h3>
             <p>You write, photograph or speak in a way that makes people care. You help good work travel further.</p>
-            <span class="archetype-tag">Media · writing · community voice</span>
+            <span class="card-tag">Media · writing · community voice</span>
           </article>
-          <article class="archetype-card tilt-card reveal delay-4">
-            <span class="archetype-number">05</span>
-            <span class="archetype-icon" aria-hidden="true"><i>B</i></span>
+          <article class="archetype-card" data-motion="rise" data-motion-delay="0.32">
+            <span class="card-num">05</span>
             <h3>The Builder</h3>
             <p>You have an idea, a small business or a project you want to grow. You are looking for good people to grow it with.</p>
-            <span class="archetype-tag">Ideas · enterprise · practical support</span>
+            <span class="card-tag">Ideas · enterprise · practical support</span>
           </article>
         </div>
 
-        <p class="community-note reveal">
+        <p class="community-note" data-motion="drift" data-motion-direction="up">
           Still not sure where you fit? That is exactly what the application is for. Tell us what you enjoy and we will find the right starting point together.
         </p>
       </div>
     </section>
 
-    <!-- ============================================================
-         WHAT HAPPENS WHEN YOU JOIN
-         ============================================================ -->
-    <section class="section journey-section" id="journey" data-bg="dark">
-      <div class="container">
-        <div class="section-heading reveal">
-          <p class="section-kicker section-kicker-light">What happens when you join</p>
-          <h2 class="section-title">Simple, clear and human.</h2>
-          <p class="section-lead">Here is the path from your first message to your first meaningful moment.</p>
+    <!-- ==================== JOURNEY ==================== -->
+    <section class="band band-dark band-journey" id="journey" data-bg="dark">
+      <div class="shell">
+        <div class="band-heading" data-motion="rise">
+          <p class="kicker kicker-light">04 — What happens when you join</p>
+          <h2 class="display" data-motion="split">Simple, clear and human.</h2>
+          <p class="band-lead">Here is the path from your first message to your first meaningful moment.</p>
         </div>
 
         <ol class="journey-track">
-          <li class="journey-step reveal"><span class="journey-num">01</span><div><h3>Share your story</h3><p>Complete the application — your background, availability, talents and the idea you want to bring.</p></div></li>
-          <li class="journey-step reveal delay-1"><span class="journey-num">02</span><div><h3>We read it personally</h3><p>A real person from the HEAVEN team reviews every answer. No automated decisions.</p></div></li>
-          <li class="journey-step reveal delay-2"><span class="journey-num">03</span><div><h3>We have a conversation</h3><p>We contact you through the method you chose to understand your hopes and answer your questions.</p></div></li>
-          <li class="journey-step reveal delay-3"><span class="journey-num">04</span><div><h3>We find your fit</h3><p>Together we choose a role and rhythm that respects your time, skills and comfort.</p></div></li>
-          <li class="journey-step reveal delay-4"><span class="journey-num">05</span><div><h3>You are prepared</h3><p>We share what to expect, how to behave around patients and how we protect privacy and dignity.</p></div></li>
-          <li class="journey-step reveal delay-5"><span class="journey-num">06</span><div><h3>You show up</h3><p>You arrive, someone smiles, and the whole community grows a little brighter.</p></div></li>
+          <li class="journey-step" data-motion="rise"><span class="journey-num">01</span><div><h3>Share your story</h3><p>Complete the application — your background, availability, talents and the idea you want to bring.</p></div></li>
+          <li class="journey-step" data-motion="rise" data-motion-delay="0.06"><span class="journey-num">02</span><div><h3>We read it personally</h3><p>A real person from the HEAVEN team reviews every answer. No automated decisions.</p></div></li>
+          <li class="journey-step" data-motion="rise" data-motion-delay="0.12"><span class="journey-num">03</span><div><h3>We have a conversation</h3><p>We contact you through the method you chose to understand your hopes and answer your questions.</p></div></li>
+          <li class="journey-step" data-motion="rise" data-motion-delay="0.18"><span class="journey-num">04</span><div><h3>We find your fit</h3><p>Together we choose a role and rhythm that respects your time, skills and comfort.</p></div></li>
+          <li class="journey-step" data-motion="rise" data-motion-delay="0.24"><span class="journey-num">05</span><div><h3>You are prepared</h3><p>We share what to expect, how to behave around patients and how we protect privacy and dignity.</p></div></li>
+          <li class="journey-step" data-motion="rise" data-motion-delay="0.3"><span class="journey-num">06</span><div><h3>You show up</h3><p>You arrive, someone smiles, and the whole community grows a little brighter.</p></div></li>
         </ol>
 
-        <div class="journey-quote reveal">
-          <span class="journey-quote-mark" aria-hidden="true">“</span>
+        <figure class="journey-quote" data-motion="rise">
           <blockquote>We may not change the whole world, but we can change someone's whole day — and that means everything.</blockquote>
-          <p>— The HEAVEN Team</p>
+          <figcaption>— The HEAVEN Team</figcaption>
+        </figure>
+
+        <div class="spark-cta" data-motion="rise">
+          <div class="spark-cta-copy">
+            <h3>Leave a spark of kindness</h3>
+            <p>One sentence of encouragement, added to the constellation above. Approved sparks appear here for every visitor to read.</p>
+          </div>
+          <button type="button" class="btn btn-solid" id="spark-open" aria-haspopup="dialog" aria-controls="spark-layer">Light a spark</button>
+        </div>
+        <div class="spark-wall" id="spark-wall" hidden>
+          <p class="spark-wall-title" id="spark-wall-title">Recent sparks</p>
+          <ul class="spark-wall-list" id="spark-list"></ul>
+          <p class="spark-wall-note" id="spark-wall-note" hidden>Saved for this visit only — it will appear in the constellation until you leave.</p>
         </div>
       </div>
     </section>
 
-    <!-- ============================================================
-         OPPORTUNITIES
-         ============================================================ -->
-    <section class="section opportunities-section" id="opportunities" data-bg="light">
-      <div class="container">
-        <div class="section-heading reveal">
-          <p class="section-kicker">Opportunities &amp; growth</p>
-          <h2 class="section-title" data-content="opportunitiesTitle">There is a place for your kind of magic.</h2>
-          <p class="section-lead" data-content="opportunitiesLead">You do not need to be experienced or perfect. You need to care — and we will help you find the best place to begin.</p>
+    <!-- ==================== OPPORTUNITIES ==================== -->
+    <section class="band band-opportunities" id="opportunities">
+      <div class="shell">
+        <div class="band-heading" data-motion="rise">
+          <p class="kicker">05 — Opportunities &amp; growth</p>
+          <h2 class="display" data-content="opportunitiesTitle" data-motion="split">There is a place for your kind of magic.</h2>
+          <p class="band-lead" data-content="opportunitiesLead">You do not need to be experienced or perfect. You need to care — and we will help you find the best place to begin.</p>
         </div>
 
         <div class="opportunity-grid">
-          <article class="opportunity-card tilt-card reveal">
-            <span class="opportunity-index">01</span>
-            <div class="opportunity-icon" aria-hidden="true">H</div>
+          <article class="opportunity-card" data-motion="rise">
+            <span class="card-num">01</span>
             <h3>Hospital companionship</h3>
             <p>Spend unhurried time with patients: talking, listening and bringing warmth into difficult days.</p>
-            <span class="opportunity-tag">Core · in approved settings</span>
+            <span class="card-tag">Core · in approved settings</span>
           </article>
-          <article class="opportunity-card tilt-card reveal delay-1">
-            <span class="opportunity-index">02</span>
-            <div class="opportunity-icon" aria-hidden="true">C</div>
+          <article class="opportunity-card" data-motion="rise" data-motion-delay="0.06">
+            <span class="card-num">02</span>
             <h3>Children's activities</h3>
             <p>Plan games, stories and playful moments that turn a quiet day into a memorable one.</p>
-            <span class="opportunity-tag">Play · energy · care</span>
+            <span class="card-tag">Play · energy · care</span>
           </article>
-          <article class="opportunity-card tilt-card reveal delay-2">
-            <span class="opportunity-index">03</span>
-            <div class="opportunity-icon" aria-hidden="true">A</div>
+          <article class="opportunity-card" data-motion="rise" data-motion-delay="0.12">
+            <span class="card-num">03</span>
             <h3>Creative arts</h3>
             <p>Use art, music, writing or craft to help people express themselves and feel alive.</p>
-            <span class="opportunity-tag">Art · music · making</span>
+            <span class="card-tag">Art · music · making</span>
           </article>
-          <article class="opportunity-card tilt-card reveal delay-3">
-            <span class="opportunity-index">04</span>
-            <div class="opportunity-icon" aria-hidden="true">L</div>
+          <article class="opportunity-card" data-motion="rise" data-motion-delay="0.18">
+            <span class="card-num">04</span>
             <h3>Listening &amp; support</h3>
             <p>Offer calm, respectful presence to someone who needs to feel less alone.</p>
-            <span class="opportunity-tag">Empathy · patience · boundaries</span>
+            <span class="card-tag">Empathy · patience · boundaries</span>
           </article>
-          <article class="opportunity-card tilt-card reveal">
-            <span class="opportunity-index">05</span>
-            <div class="opportunity-icon" aria-hidden="true">E</div>
+          <article class="opportunity-card" data-motion="rise" data-motion-delay="0.24">
+            <span class="card-num">05</span>
             <h3>Events &amp; logistics</h3>
             <p>Help plan, coordinate and run the small operations that make good days possible.</p>
-            <span class="opportunity-tag">Organising · reliability · detail</span>
+            <span class="card-tag">Organising · reliability · detail</span>
           </article>
-          <article class="opportunity-card tilt-card reveal delay-1">
-            <span class="opportunity-index">06</span>
-            <div class="opportunity-icon" aria-hidden="true">S</div>
+          <article class="opportunity-card" data-motion="rise" data-motion-delay="0.3">
+            <span class="card-num">06</span>
             <h3>Storytelling &amp; media</h3>
             <p>Write, photograph or share our story with care — always with consent and never at someone's expense.</p>
-            <span class="opportunity-tag">Writing · photography · social</span>
+            <span class="card-tag">Writing · photography · social</span>
           </article>
-          <article class="opportunity-card tilt-card reveal delay-2">
-            <span class="opportunity-index">07</span>
-            <div class="opportunity-icon" aria-hidden="true">Y</div>
+          <article class="opportunity-card" data-motion="rise" data-motion-delay="0.36">
+            <span class="card-num">07</span>
             <h3>Youth ideas group</h3>
             <p>Meet other young people, share ideas and turn them into small, practical projects.</p>
-            <span class="opportunity-tag">Ideas · collaboration · growth</span>
+            <span class="card-tag">Ideas · collaboration · growth</span>
           </article>
-          <article class="opportunity-card tilt-card reveal delay-3">
-            <span class="opportunity-index">08</span>
-            <div class="opportunity-icon" aria-hidden="true">G</div>
+          <article class="opportunity-card" data-motion="rise" data-motion-delay="0.42">
+            <span class="card-num">08</span>
             <h3>Small business support</h3>
             <p>Help a small business or project with design, stories, planning or an extra pair of hands.</p>
-            <span class="opportunity-tag">Enterprise · design · support</span>
+            <span class="card-tag">Enterprise · design · support</span>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- ============================================================
-         COMMUNITY IMPACT
-         ============================================================ -->
-    <section class="section impact-section" id="impact" data-bg="dark">
-      <div class="container impact-grid">
-        <div class="impact-copy reveal">
-          <p class="section-kicker">Community impact</p>
-          <h2 class="section-title" data-content="impactTitle">We measure success in moments, not noise.</h2>
-          <p class="section-lead" data-content="impactLead">
-            We do not invent numbers to look impressive. What we can tell you is what we work for: dignity, companionship and young people who grow into confident, caring contributors.
-          </p>
+    <!-- ==================== IMPACT ==================== -->
+    <section class="band band-impact" id="impact">
+      <div class="shell impact-grid">
+        <div class="impact-copy" data-motion="rise">
+          <p class="kicker">06 — Community impact</p>
+          <h2 class="display" data-content="impactTitle" data-motion="split">We measure success in moments, not noise.</h2>
+          <p class="band-lead" data-content="impactLead">We do not invent numbers to look impressive. What we can tell you is what we work for: dignity, companionship and young people who grow into confident, caring contributors.</p>
         </div>
         <div class="impact-pillars">
-          <article class="impact-pillar reveal delay-1">
-            <span class="impact-pillar-index">01</span>
+          <article class="impact-pillar" data-motion="rise" data-motion-delay="0.08">
+            <span class="card-num">01</span>
             <h3>Moments of joy</h3>
             <p>A game, a song, a shared laugh — small interruptions to a hard day that people remember.</p>
           </article>
-          <article class="impact-pillar reveal delay-2">
-            <span class="impact-pillar-index">02</span>
+          <article class="impact-pillar" data-motion="rise" data-motion-delay="0.16">
+            <span class="card-num">02</span>
             <h3>Dignity &amp; companionship</h3>
             <p>People treated as people: listened to, respected and never reduced to their circumstances.</p>
           </article>
-          <article class="impact-pillar reveal delay-3">
-            <span class="impact-pillar-index">03</span>
+          <article class="impact-pillar" data-motion="rise" data-motion-delay="0.24">
+            <span class="card-num">03</span>
             <h3>Young people growing</h3>
             <p>Volunteers who learn responsibility, empathy and the confidence to build something useful.</p>
           </article>
-          <article class="impact-pillar reveal delay-4">
-            <span class="impact-pillar-index">04</span>
+          <article class="impact-pillar" data-motion="rise" data-motion-delay="0.32">
+            <span class="card-num">04</span>
             <h3>Ideas taking root</h3>
             <p>Small projects and businesses supported with real skills, honest feedback and practical help.</p>
           </article>
         </div>
       </div>
-      <div class="impact-promise reveal">
+      <div class="impact-promise" data-motion="drift" data-motion-direction="up">
         <img src="assets/logo.jpg" alt="" width="800" height="800" loading="lazy" decoding="async">
         <p>Our promise: we will speak honestly about what we do, protect the people we serve and never use their stories for vanity.</p>
       </div>
     </section>
 
-    <!-- ============================================================
-         EVENTS & INITIATIVES
-         ============================================================ -->
-    <section class="section events-section" id="events" data-bg="light">
-      <div class="container">
-        <div class="section-heading reveal">
-          <p class="section-kicker">Events &amp; initiatives</p>
-          <h2 class="section-title">Where we are showing up next.</h2>
-          <p class="section-lead">Current initiatives and moments when you can join us. Everything here is published by the HEAVEN team.</p>
+    <!-- ==================== EVENTS ==================== -->
+    <section class="band band-dark band-events" id="events" data-bg="dark">
+      <div class="shell">
+        <div class="band-heading" data-motion="rise">
+          <p class="kicker kicker-light">07 — Events &amp; initiatives</p>
+          <h2 class="display" data-motion="split">Where we are showing up next.</h2>
+          <p class="band-lead">Current initiatives and moments when you can join us. Everything here is published by the HEAVEN team.</p>
         </div>
 
-        <div class="event-feature reveal" id="events-feature" hidden>
+        <div class="event-feature" id="events-feature" hidden>
           <div class="event-feature-copy">
             <p class="event-feature-kicker">Current initiative</p>
             <h3 id="event-feature-title"></h3>
             <p id="event-feature-description"></p>
             <p class="event-feature-intro" id="event-feature-intro"></p>
-            <a href="#join" class="btn btn-primary magnetic">Express your interest</a>
+            <a href="#join" class="btn btn-solid">Express your interest</a>
           </div>
           <div class="event-feature-mark" aria-hidden="true">
-            <span></span>
             <img src="assets/logo.jpg" alt="" width="800" height="800" loading="lazy" decoding="async">
           </div>
         </div>
@@ -484,31 +410,27 @@
         <div class="events-status sr-only" id="events-status" role="status" aria-live="polite">Loading initiatives…</div>
         <div class="events-grid" id="events-grid"></div>
         <div class="events-empty" id="events-empty" hidden>
-          <span aria-hidden="true">✦</span>
+          <span class="empty-mark" aria-hidden="true">✦</span>
           <h3>No published events right now.</h3>
           <p>New dates will appear here. Join the community and we will let you know when the next one opens.</p>
-          <a href="#join" class="btn btn-ghost-light magnetic">Join HEAVEN</a>
+          <a href="#join" class="btn btn-line-light">Join HEAVEN</a>
         </div>
       </div>
     </section>
 
-    <!-- ============================================================
-         FINAL CTA + REGISTRATION
-         ============================================================ -->
-    <section class="section join-section" id="join" data-bg="dark">
-      <div class="container join-shell reveal">
-        <div class="join-intro">
-          <p class="section-kicker">Join Heaven</p>
-          <h2 class="join-title" data-content="joinTitle">Ready to make someone smile?</h2>
-          <p data-content="joinLead">
-            Fill in the application. We read every answer with care — your story, your talents and your idea — then contact you the way you choose.
-          </p>
-          <div class="join-points">
-            <div><span>01</span><p>Choose the role you feel drawn to.</p></div>
-            <div><span>02</span><p>Share your background and talents.</p></div>
-            <div><span>03</span><p>Tell us the idea you want to grow.</p></div>
-            <div><span>04</span><p>Choose how we contact you.</p></div>
-          </div>
+    <!-- ==================== JOIN ==================== -->
+    <section class="band band-join" id="join">
+      <div class="shell join-shell">
+        <div class="join-intro" data-motion="rise">
+          <p class="kicker">08 — Join Heaven</p>
+          <h2 class="display" data-content="joinTitle" data-motion="split">Ready to make someone smile?</h2>
+          <p class="band-lead" data-content="joinLead">Fill in the application. We read every answer with care — your story, your talents and your idea — then contact you the way you choose.</p>
+          <ol class="join-points">
+            <li><span>01</span>Choose the role you feel drawn to.</li>
+            <li><span>02</span>Share your background and talents.</li>
+            <li><span>03</span>Tell us the idea you want to grow.</li>
+            <li><span>04</span>Choose how we contact you.</li>
+          </ol>
           <div class="join-seal">
             <img src="assets/logo.jpg" alt="" width="800" height="800" loading="lazy" decoding="async">
             <p>We are excited to meet you.</p>
@@ -603,10 +525,10 @@
 
               <fieldset class="field choice-fieldset">
                 <legend class="field-label">How should we contact you? <i>*</i></legend>
-                <div class="contact-options">
-                  <label class="contact-option"><input type="radio" name="contactPreference" value="WhatsApp" required><span>WhatsApp</span></label>
-                  <label class="contact-option"><input type="radio" name="contactPreference" value="Phone call" required><span>Phone call</span></label>
-                  <label class="contact-option"><input type="radio" name="contactPreference" value="Email" required><span>Email</span></label>
+                <div class="choice-options">
+                  <label class="choice"><input type="radio" name="contactPreference" value="WhatsApp" required><span>WhatsApp</span></label>
+                  <label class="choice"><input type="radio" name="contactPreference" value="Phone call" required><span>Phone call</span></label>
+                  <label class="choice"><input type="radio" name="contactPreference" value="Email" required><span>Email</span></label>
                 </div>
                 <small class="field-error" data-error-for="contactPreference"></small>
               </fieldset>
@@ -618,9 +540,9 @@
             <div class="form-step" data-step="3" hidden>
               <fieldset class="field choice-fieldset">
                 <legend class="field-label">Have you volunteered before or have related experience? <i>*</i></legend>
-                <div class="contact-options">
-                  <label class="contact-option"><input type="radio" name="experience" value="yes" required><span>Yes, I have</span></label>
-                  <label class="contact-option"><input type="radio" name="experience" value="no" required><span>No, not yet</span></label>
+                <div class="choice-options">
+                  <label class="choice"><input type="radio" name="experience" value="yes" required><span>Yes, I have</span></label>
+                  <label class="choice"><input type="radio" name="experience" value="no" required><span>No, not yet</span></label>
                 </div>
                 <small class="field-error" data-error-for="experience"></small>
               </fieldset>
@@ -641,16 +563,16 @@
               <fieldset class="field choice-fieldset">
                 <legend class="field-label">What role do you want to be part of? <i>*</i></legend>
                 <small class="field-help">Choose one or more. We will match you to a place that fits.</small>
-                <div class="skill-grid">
-                  <label class="skill"><input type="checkbox" name="skills" value="Hospital visits"><span>Hospital visits</span></label>
-                  <label class="skill"><input type="checkbox" name="skills" value="Children activities"><span>Children activities</span></label>
-                  <label class="skill"><input type="checkbox" name="skills" value="Listening & support"><span>Listening &amp; support</span></label>
-                  <label class="skill"><input type="checkbox" name="skills" value="Art / music / games"><span>Art / music / games</span></label>
-                  <label class="skill"><input type="checkbox" name="skills" value="Events & logistics"><span>Events &amp; logistics</span></label>
-                  <label class="skill"><input type="checkbox" name="skills" value="Photography / social media"><span>Photography / social media</span></label>
-                  <label class="skill"><input type="checkbox" name="skills" value="Youth ideas group"><span>Youth ideas group</span></label>
-                  <label class="skill"><input type="checkbox" name="skills" value="Small business support"><span>Small business support</span></label>
-                  <label class="skill"><input type="checkbox" name="skills" value="Something else"><span>Something else</span></label>
+                <div class="check-grid">
+                  <label class="check"><input type="checkbox" name="skills" value="Hospital visits"><span>Hospital visits</span></label>
+                  <label class="check"><input type="checkbox" name="skills" value="Children activities"><span>Children activities</span></label>
+                  <label class="check"><input type="checkbox" name="skills" value="Listening & support"><span>Listening &amp; support</span></label>
+                  <label class="check"><input type="checkbox" name="skills" value="Art / music / games"><span>Art / music / games</span></label>
+                  <label class="check"><input type="checkbox" name="skills" value="Events & logistics"><span>Events &amp; logistics</span></label>
+                  <label class="check"><input type="checkbox" name="skills" value="Photography / social media"><span>Photography / social media</span></label>
+                  <label class="check"><input type="checkbox" name="skills" value="Youth ideas group"><span>Youth ideas group</span></label>
+                  <label class="check"><input type="checkbox" name="skills" value="Small business support"><span>Small business support</span></label>
+                  <label class="check"><input type="checkbox" name="skills" value="Something else"><span>Something else</span></label>
                 </div>
                 <small class="field-error" data-error-for="skills"></small>
               </fieldset>
@@ -661,15 +583,15 @@
               <fieldset class="field choice-fieldset">
                 <legend class="field-label">Your talents <em>optional</em></legend>
                 <small class="field-help">Pick any that feel like you.</small>
-                <div class="skill-grid talent-grid">
-                  <label class="skill"><input type="checkbox" name="talents" value="Listening"><span>Listening</span></label>
-                  <label class="skill"><input type="checkbox" name="talents" value="Organising"><span>Organising</span></label>
-                  <label class="skill"><input type="checkbox" name="talents" value="Design / art"><span>Design / art</span></label>
-                  <label class="skill"><input type="checkbox" name="talents" value="Writing"><span>Writing</span></label>
-                  <label class="skill"><input type="checkbox" name="talents" value="Tech / social media"><span>Tech / social media</span></label>
-                  <label class="skill"><input type="checkbox" name="talents" value="Teaching"><span>Teaching</span></label>
-                  <label class="skill"><input type="checkbox" name="talents" value="Public speaking"><span>Public speaking</span></label>
-                  <label class="skill"><input type="checkbox" name="talents" value="Fundraising"><span>Fundraising</span></label>
+                <div class="check-grid">
+                  <label class="check"><input type="checkbox" name="talents" value="Listening"><span>Listening</span></label>
+                  <label class="check"><input type="checkbox" name="talents" value="Organising"><span>Organising</span></label>
+                  <label class="check"><input type="checkbox" name="talents" value="Design / art"><span>Design / art</span></label>
+                  <label class="check"><input type="checkbox" name="talents" value="Writing"><span>Writing</span></label>
+                  <label class="check"><input type="checkbox" name="talents" value="Tech / social media"><span>Tech / social media</span></label>
+                  <label class="check"><input type="checkbox" name="talents" value="Teaching"><span>Teaching</span></label>
+                  <label class="check"><input type="checkbox" name="talents" value="Public speaking"><span>Public speaking</span></label>
+                  <label class="check"><input type="checkbox" name="talents" value="Fundraising"><span>Fundraising</span></label>
                 </div>
               </fieldset>
 
@@ -707,9 +629,9 @@
                 <p class="event-participation-intro" id="event-participation-intro"></p>
                 <fieldset class="field choice-fieldset">
                   <legend class="field-label">Would you like to be considered for this initiative? <em>optional</em></legend>
-                  <div class="contact-options">
-                    <label class="contact-option"><input type="radio" name="eventParticipationChoice" value="yes"><span>Yes, I'm interested</span></label>
-                    <label class="contact-option"><input type="radio" name="eventParticipationChoice" value="no"><span>Not right now</span></label>
+                  <div class="choice-options">
+                    <label class="choice"><input type="radio" name="eventParticipationChoice" value="yes"><span>Yes, I'm interested</span></label>
+                    <label class="choice"><input type="radio" name="eventParticipationChoice" value="no"><span>Not right now</span></label>
                   </div>
                 </fieldset>
                 <div class="event-details" id="event-details" aria-hidden="true">
@@ -756,9 +678,9 @@
             </div>
 
             <div class="form-nav">
-              <button type="button" class="btn btn-ghost" id="step-back" hidden>Back</button>
-              <button type="button" class="btn btn-primary" id="step-next">Continue</button>
-              <button type="submit" class="btn btn-primary btn-submit" id="step-submit" hidden><span>Send my application</span></button>
+              <button type="button" class="btn btn-line" id="step-back" hidden>Back</button>
+              <button type="button" class="btn btn-solid" id="step-next">Continue</button>
+              <button type="submit" class="btn btn-solid btn-submit" id="step-submit" hidden><span>Send my application</span></button>
             </div>
             <p class="form-footnote">Your application goes directly to the private HEAVEN admin team.</p>
           </form>
@@ -780,7 +702,7 @@
   </main>
 
   <footer class="site-footer" data-bg="dark">
-    <div class="container footer-grid">
+    <div class="shell footer-grid">
       <div class="footer-brand-block">
         <a class="footer-brand" href="#home">
           <img src="assets/logo.jpg" alt="" width="800" height="800" loading="lazy" decoding="async">
@@ -810,14 +732,13 @@
         </div>
       </div>
     </div>
-    <div class="container footer-bottom">
+    <div class="shell footer-bottom">
       <p>© <span id="year"></span> HEAVEN. Made with care for every smile.</p>
       <button type="button" class="footer-rate" id="footer-rate" aria-haspopup="dialog" aria-controls="rating-layer"><span aria-hidden="true">★</span> Rate this site</button>
       <p>Small acts of kindness. Big moments of happiness.</p>
     </div>
   </footer>
 
-  <!-- A compact, discoverable action bar; support and rating stay in the menu/footer. -->
   <nav class="action-bar" id="action-bar" aria-label="Quick actions">
     <a class="action-btn" href="#home" data-action="top" aria-label="Back to top">
       <span class="action-ico" aria-hidden="true">↑</span>
@@ -833,21 +754,20 @@
     </a>
   </nav>
 
-  <!-- Command panel: a separate, searchable command surface -->
+  <!-- Command panel -->
   <div class="command-layer" id="command-layer" hidden>
     <div class="command-backdrop" data-command-close></div>
     <section class="command-panel" id="command-panel" role="dialog" aria-modal="true" aria-labelledby="command-title" tabindex="-1">
       <header class="command-head">
         <div>
-          <p class="command-kicker">Quick navigation</p>
+          <p class="kicker">Quick navigation</p>
           <h2 id="command-title">Command panel</h2>
         </div>
         <button type="button" class="command-close" data-command-close aria-label="Close command panel"><span aria-hidden="true">×</span></button>
       </header>
       <label class="command-search" for="command-search">
-        <span class="command-search-ico" aria-hidden="true">⌕</span>
         <input type="search" id="command-search" placeholder="Search sections or actions…" autocomplete="off" spellcheck="false">
-        <kbd class="command-kbd" aria-hidden="true">Esc</kbd>
+        <kbd aria-hidden="true">Esc</kbd>
       </label>
       <div class="command-scroll" id="command-scroll">
         <div class="command-group" data-command-group>
@@ -864,10 +784,10 @@
         </div>
         <div class="command-group" data-command-group>
           <p class="command-group-title">Actions</p>
-          <a class="command-item" href="#join" data-command-item><span class="command-num">✦</span><span class="command-copy"><strong>Become a volunteer</strong><small>Open the application</small></span></a>
-          <button type="button" class="command-item" data-command-item data-command-rate><span class="command-num">★</span><span class="command-copy"><strong>Rate this site</strong><small>Tell us what to add next</small></span></button>
-          <a class="command-item" href="https://wa.me/201223572301?text=Hello%20HEAVEN%20team%2C%20I%20have%20a%20question%20and%20would%20like%20some%20help." target="_blank" rel="noopener" data-command-item><span class="command-num">↗</span><span class="command-copy"><strong>Chat on WhatsApp</strong><small>Ask a quick question</small></span></a>
-          <a class="command-item" href="admin.html" data-command-item><span class="command-num">⌂</span><span class="command-copy"><strong>Team admin</strong><small>Registrations and content</small></span></a>
+          <a class="command-item" href="#join" data-command-item><span class="command-num" aria-hidden="true">✦</span><span class="command-copy"><strong>Become a volunteer</strong><small>Open the application</small></span></a>
+          <button type="button" class="command-item" data-command-item data-command-rate><span class="command-num" aria-hidden="true">★</span><span class="command-copy"><strong>Rate this site</strong><small>Tell us what to add next</small></span></button>
+          <a class="command-item" href="https://wa.me/201223572301?text=Hello%20HEAVEN%20team%2C%20I%20have%20a%20question%20and%20would%20like%20some%20help." target="_blank" rel="noopener" data-command-item><span class="command-num" aria-hidden="true">WA</span><span class="command-copy"><strong>Chat on WhatsApp</strong><small>Ask a quick question</small></span></a>
+          <a class="command-item" href="admin.html" data-command-item><span class="command-num" aria-hidden="true">⌂</span><span class="command-copy"><strong>Team admin</strong><small>Registrations and content</small></span></a>
         </div>
       </div>
       <footer class="command-foot" aria-hidden="true">
@@ -878,6 +798,7 @@
     </section>
   </div>
 
+  <!-- Rating dialog (markup contract owned by rating-engine.js) -->
   <div class="rating-layer" id="rating-layer" hidden>
     <div class="rating-backdrop" data-rating-close></div>
     <section class="rating-card" id="rating-card" role="dialog" aria-modal="true" aria-labelledby="rating-title" aria-describedby="rating-copy" tabindex="-1">
@@ -885,9 +806,8 @@
 
       <div class="rating-form-view" id="rating-form-view">
         <div class="rating-head">
-          <span class="rating-smile" aria-hidden="true">✦</span>
           <div>
-            <p class="rating-kicker">A tiny favour</p>
+            <p class="kicker">A tiny favour</p>
             <h2 id="rating-title">How was your visit?</h2>
           </div>
         </div>
@@ -916,28 +836,49 @@
         </label>
 
         <div class="rating-actions">
-          <button type="button" class="btn btn-primary" id="rating-send">Send my rating</button>
+          <button type="button" class="btn btn-solid" id="rating-send">Send my rating</button>
           <button type="button" class="rating-later" id="rating-later">Maybe later</button>
         </div>
         <p class="rating-foot">Your stars and idea go straight to the HEAVEN team. Nothing is posted publicly and no message is sent from your phone.</p>
       </div>
 
       <div class="rating-thanks" id="rating-thanks" hidden>
-        <span class="rating-smile" aria-hidden="true">✦</span>
         <h2 id="rating-thanks-title" tabindex="-1">Thank you!</h2>
         <div class="rating-thanks-stars" id="rating-thanks-stars" aria-hidden="true"></div>
         <p id="rating-thanks-copy" aria-live="polite">Your rating is being saved…</p>
         <div class="rating-actions">
-          <button type="button" class="btn btn-primary" id="rating-thanks-close">Done</button>
+          <button type="button" class="btn btn-solid" id="rating-thanks-close">Done</button>
         </div>
         <p class="rating-foot">You can update your rating any time from “Rate this site” in the footer.</p>
       </div>
     </section>
   </div>
 
+  <!-- Spark dialog -->
+  <div class="spark-layer" id="spark-layer" role="dialog" aria-modal="true" aria-labelledby="spark-title" aria-hidden="true" inert hidden>
+    <div class="spark-panel">
+      <h3 id="spark-title">Light a spark</h3>
+      <p class="spark-intro">One kind sentence. The team reviews every spark before it joins the wall.</p>
+      <div class="spark-field">
+        <label for="spark-message">Your spark <span aria-hidden="true">(required)</span></label>
+        <textarea id="spark-message" name="message" maxlength="140" minlength="3" required placeholder="Say something that makes someone's day lighter…"></textarea>
+        <span class="spark-counter" id="spark-counter" aria-live="polite">0 / 140</span>
+      </div>
+      <div class="spark-field">
+        <label for="spark-name">Name <span aria-hidden="true">(optional)</span></label>
+        <input id="spark-name" name="author" type="text" maxlength="40" autocomplete="name" placeholder="Anonymous">
+      </div>
+      <p class="spark-error" id="spark-error" hidden></p>
+      <p class="spark-local-note" id="spark-local-note" hidden>You seem to be offline — your spark is saved for this visit only and will try again next time.</p>
+      <div class="spark-actions">
+        <button type="button" class="btn btn-line" id="spark-cancel">Not now</button>
+        <button type="button" class="btn btn-solid" id="spark-send">Send spark</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite" aria-hidden="true"></div>
   <script src="config.js"></script>
-  <script src="script.js?v=20261205-atrium-r1"></script>
+  <script src="app.js?v=20261207-a2"></script>
 </body>
 </html>
-
