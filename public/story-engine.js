@@ -101,6 +101,7 @@ export function initIntro() {
 
   // Jump to a stage without hijacking the scroll behaviour.
   const jumpTo = (index) => {
+    if (sceneCount < 2) return; // single-scene hero: no stages to jump between
     const vh = window.innerHeight || 1;
     const total = Math.max(1, hero.offsetHeight - vh);
     const target = hero.offsetTop + (index / (sceneCount - 1)) * total;

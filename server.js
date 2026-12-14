@@ -13,7 +13,7 @@ const app = express();
 app.set('trust proxy', 1);
 app.use(express.json());
 const PORT = Number(process.env.PORT || 3000);
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'PROVIDER.H';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const ADMIN_WHATSAPP_NUMBER = (process.env.ADMIN_WHATSAPP_NUMBER || '201223572301').replace(/\D/g, '');
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'eyad.mostafa.marzok@gmail.com';
 const GMAIL_USER = process.env.GMAIL_USER || '';
@@ -330,6 +330,12 @@ function validateEventInterest(body) {
   return { ok: Object.keys(errors).length === 0, errors, data };
 }
 
+function adminPasswordConfigured() {
+  if (ADMIN_PASSWORD) return true;
+  const override = getSetting('adminPasswordHash', '').value;
+  return !!(override && override.includes(':'));
+}
+
 function verifyAdminPassword(pass) {
   const overrideRow = getSetting('adminPasswordHash', '');
   const override = overrideRow.value;
@@ -338,11 +344,16 @@ function verifyAdminPassword(pass) {
     const actual = crypto.scryptSync(String(pass || ''), salt, 32).toString('hex');
     return actual.length === expected.length && crypto.timingSafeEqual(Buffer.from(actual), Buffer.from(expected));
   }
-  if (!ADMIN_PASSWORD) return true;
-  return String(pass || '') === ADMIN_PASSWORD;
+  if (!ADMIN_PASSWORD) return false; // fail closed: the admin API never opens without a password
+  const given = Buffer.from(String(pass || ''));
+  const expectedBuf = Buffer.from(ADMIN_PASSWORD);
+  return given.length === expectedBuf.length && crypto.timingSafeEqual(given, expectedBuf);
 }
 
 function auth(req, res, next) {
+  if (!adminPasswordConfigured()) {
+    return res.status(503).json({ error: 'Admin password is not configured on the server. Set ADMIN_PASSWORD to use the admin API.' });
+  }
   const pass = req.header('x-admin-password') || '';
   if (!verifyAdminPassword(pass)) return res.status(401).json({ error: 'Unauthorized' });
   next();
@@ -931,6 +942,6 @@ app.listen(PORT, () => {
   console.log(`Admin email: ${ADMIN_EMAIL}`);
   console.log(`Gmail configured: ${!!(GMAIL_USER && GMAIL_APP_PASSWORD)}`);
   if (!process.env.ADMIN_PASSWORD) {
-    console.warn('[security] ADMIN_PASSWORD is not set in the environment — the built-in development password is active. Set ADMIN_PASSWORD in .env before sharing this server.');
+    console.warn('[security] ADMIN_PASSWORD is not set — admin API endpoints are disabled (503) until a password is configured. Set ADMIN_PASSWORD in your environment (or .env) before using the admin dashboard.');
   }
 });

@@ -744,23 +744,6 @@
   revealActionBar();
   window.addEventListener('scroll', revealActionBar, { passive: true });
 
-  const heroMotionToggle = $('hero-motion-toggle');
-  if (heroMotionToggle && !prefersReduced) {
-    heroMotionToggle.hidden = false;
-    const motionLabel = heroMotionToggle.querySelector('[data-motion-label]');
-    heroMotionToggle.addEventListener('click', () => {
-      const paused = heroMotionToggle.getAttribute('aria-pressed') !== 'true';
-      heroMotionToggle.setAttribute('aria-pressed', String(paused));
-      heroMotionToggle.setAttribute('aria-label', `${paused ? 'Resume' : 'Pause'} ambient motion`);
-      if (motionLabel) motionLabel.textContent = paused ? 'Resume' : 'Pause';
-      const icon = heroMotionToggle.querySelector('.action-ico');
-      if (icon) icon.textContent = paused ? '▶' : 'II';
-      const heroStage = $('hero-stage');
-      if (heroStage) heroStage.dataset.motionPaused = String(paused);
-      if (paused) document.body.dataset.ambientMotionPaused = 'true';
-      else delete document.body.dataset.ambientMotionPaused;
-    });
-  }
   document.querySelector('[data-action="top"]')?.addEventListener('click', (event) => {
     event.preventDefault();
     window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });

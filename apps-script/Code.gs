@@ -234,10 +234,10 @@ function findRowByValue_(sheet, headerName, value) {
   return -1;
 }
 
-/** safeCell_ prefixes formula-like values with an apostrophe; undo that on read. */
+/** safeCell_ prefixes formula-like values with an apostrophe; undo only that prefix on read. */
 function displayCell_(value) {
   const text = value == null ? '' : String(value);
-  return text.charAt(0) === "'" ? text.slice(1) : text;
+  return text.charAt(0) === "'" && /^[=+\-@]/.test(text.charAt(1)) ? text.slice(1) : text;
 }
 
 function displayRegistration_(row) {

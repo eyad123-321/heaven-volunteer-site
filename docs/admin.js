@@ -724,7 +724,7 @@
         ${row.details ? `<p class="register-line"><strong>More</strong> ${esc(row.details)}</p>` : ''}
         <p class="register-contact">${esc(email || 'No email')}${row.phone ? ` · ${esc(row.phone)}` : ''} <span>· ${esc(fmtDate(row.submittedAt))}</span></p>
         <div class="register-actions">
-          <a class="admin-btn admin-btn-primary admin-btn-mini" href="mailto:${encodeURI(email)}?subject=${encodeURIComponent('HEAVEN event — ' + (row.eventTitle || 'your interest'))}">Reply by email</a>
+          <a class="admin-btn admin-btn-primary admin-btn-mini" href="mailto:${encodeURIComponent(email || '')}?subject=${encodeURIComponent('HEAVEN event — ' + (row.eventTitle || 'your interest'))}">Reply by email</a>
           <button type="button" class="admin-btn admin-btn-ok admin-btn-mini" data-register-status="contacted" ${status === 'contacted' ? 'disabled' : ''}>Mark contacted</button>
           <button type="button" class="admin-btn admin-btn-quiet admin-btn-mini" data-register-status="new" ${status === 'new' ? 'disabled' : ''}>Mark new</button>
           <button type="button" class="admin-btn admin-btn-danger admin-btn-mini" data-register-status="archived" ${status === 'archived' ? 'disabled' : ''}>Archive</button>
@@ -1664,7 +1664,13 @@
      EXPORTS
      ============================================================ */
   function downloadCsv(rows, filename) {
-    const csv = '\uFEFF' + rows.map((row) => row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    // Neutralize spreadsheet formula injection: a cell starting with =, +, -, @,
+    // tab or CR can be evaluated as a formula when the admin opens the export.
+    const safeCell = (value) => {
+      const text = String(value ?? '');
+      return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    };
+    const csv = '\uFEFF' + rows.map((row) => row.map((value) => `"${safeCell(value).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const anchor = document.createElement('a');
     anchor.href = url;
