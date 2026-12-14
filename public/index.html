@@ -20,7 +20,7 @@
   <link rel="icon" href="assets/logo.jpg" type="image/jpeg">
   <link rel="sitemap" href="sitemap.xml" type="application/xml" title="Sitemap">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
-  <link rel="stylesheet" href="site.css?v=20261207-a3">
+  <link rel="stylesheet" href="site.css?v=20261214-geo-r3">
   <script>document.documentElement.classList.add('js');</script>
   <script type="application/ld+json">
     {
@@ -83,14 +83,13 @@
 
         <div class="hero-world" id="hero-world" aria-hidden="true"></div>
 
-        <div class="hero-emblem" aria-hidden="true">
-          <span class="hero-emblem-ring"></span>
-          <img src="assets/logo.jpg" alt="" width="800" height="800" decoding="async">
-          <span class="hero-emblem-caption">Est. in kindness</span>
-        </div>
-
         <div class="hero-scenes">
           <div class="hero-scene is-active" data-scene="0" data-stage-label="Beginning">
+            <div class="hero-emblem" aria-hidden="true">
+              <span class="hero-emblem-ring"></span>
+              <img src="assets/logo.jpg" alt="" width="800" height="800" decoding="async">
+              <span class="hero-emblem-caption">Est. in kindness</span>
+            </div>
             <p class="kicker kicker-light"><span class="kicker-dot"></span>A community that shows up</p>
             <h1 class="hero-title">Make room for <em>more good</em> in someone&rsquo;s day.</h1>
             <p class="hero-lead">HEAVEN brings caring people together to offer companionship, creative moments and practical support where it matters.</p>
@@ -101,48 +100,6 @@
             <p class="hero-hint"><span class="hero-hint-line" aria-hidden="true"></span> Scroll to see how it works</p>
           </div>
 
-          <div class="hero-scene" data-scene="1" data-stage-label="Find your kind of care">
-            <p class="kicker kicker-light"><span class="kicker-dot"></span>Bring what you have</p>
-            <h2 class="hero-title">There&rsquo;s a place for your kind of care.</h2>
-            <p class="hero-lead">Listen, make, organise, tell stories or simply show up. We&rsquo;ll help you find a thoughtful way to contribute.</p>
-            <div class="hero-chips">
-              <span>Companionship</span><span>Creative arts</span><span>Listening</span><span>Events</span><span>Storytelling</span><span>Small business</span>
-            </div>
-          </div>
-
-          <div class="hero-scene" data-scene="2" data-stage-label="Start with a conversation">
-            <p class="kicker kicker-light"><span class="kicker-dot"></span>Your first step</p>
-            <h2 class="hero-title">Start with a conversation. Grow from there.</h2>
-            <p class="hero-lead">Tell us what matters to you. The HEAVEN team reads every application and helps you find a role that feels right.</p>
-            <div class="hero-actions">
-              <a href="#join" class="btn btn-solid">Start your application</a>
-              <a href="#journey" class="btn btn-line-light">See the steps</a>
-            </div>
-          </div>
-        </div>
-
-        <div class="hero-hud" aria-label="Opening story controls">
-          <button class="hero-motion-toggle" type="button" id="hero-motion-toggle" aria-pressed="false" aria-label="Pause ambient motion" hidden>
-            <span class="action-ico" aria-hidden="true">II</span>
-            <span class="action-txt" data-motion-label>Pause</span>
-          </button>
-          <div class="hero-orbit-track">
-            <span class="hero-orbit-line" aria-hidden="true"></span>
-            <span class="hero-progress" aria-hidden="true"><span id="hero-progress-bar"></span></span>
-            <span class="hero-orbit-spark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="15" height="15" focusable="false"><path d="M12 1 C13 8.4 15.6 11 23 12 C15.6 13 13 15.6 12 23 C11 15.6 8.4 13 1 12 C8.4 11 11 8.4 12 1 Z" fill="currentColor"/></svg>
-            </span>
-            <div class="hero-dots" role="group" aria-label="Jump to a story stage">
-              <button class="hero-dot is-active" type="button" data-scene-dot="0" aria-label="Stage 1: Beginning" aria-current="true"><span class="hero-tick" aria-hidden="true"></span></button>
-              <button class="hero-dot" type="button" data-scene-dot="1" aria-label="Stage 2: Find your kind of care"><span class="hero-tick" aria-hidden="true"></span></button>
-              <button class="hero-dot" type="button" data-scene-dot="2" aria-label="Stage 3: Start with a conversation"><span class="hero-tick" aria-hidden="true"></span></button>
-            </div>
-          </div>
-          <div class="hero-readout" aria-live="polite">
-            <span id="hero-stage-index">01</span>
-            <span class="hero-stage-name" id="hero-stage-name">Beginning</span>
-          </div>
-          <a class="hero-skip" href="#philosophy">Skip the story</a>
         </div>
       </div>
     </section>
@@ -402,11 +359,11 @@
 
         <div class="event-feature" id="events-feature" hidden>
           <div class="event-feature-copy">
-            <p class="event-feature-kicker">Current initiative</p>
+            <p class="event-feature-kicker">Current event</p>
             <h3 id="event-feature-title"></h3>
             <p id="event-feature-description"></p>
             <p class="event-feature-intro" id="event-feature-intro"></p>
-            <a href="#join" class="btn btn-solid">Express your interest</a>
+            <a href="#join" class="btn btn-solid" id="event-interest-cta">Express your interest</a>
           </div>
           <div class="event-feature-mark" aria-hidden="true">
             <img src="assets/logo.jpg" alt="" width="800" height="800" loading="lazy" decoding="async">
@@ -885,6 +842,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" aria-hidden="true"></div>
   <script src="config.js"></script>
-  <script src="app.js?v=20261207-a3"></script>
+  <script src="app.js?v=20261214-geo-r3"></script>
 </body>
 </html>

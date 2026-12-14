@@ -1220,6 +1220,43 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .event-status.archived { background: rgba(119, 123, 132, 0.12); color: var(--muted); }
 
 /* ============================================================
+   EVENT REGISTERS
+   ============================================================ */
+.register-panel { padding: clamp(0.9rem, 2vw, 1.2rem); }
+.register-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.7rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.register-toolbar .admin-field { min-width: 170px; }
+.register-toolbar .register-search { flex: 1 1 260px; }
+.register-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; margin-top: 1rem; }
+.register-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1rem;
+  background: var(--warm);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+.register-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; }
+.register-card h3 { font-family: var(--display); font-weight: 500; font-size: 1.06rem; color: var(--navy); }
+.register-meta { font-size: 0.66rem; color: var(--warning); letter-spacing: 0.04em; }
+.register-motivation { font-size: 0.82rem; color: var(--text); line-height: 1.6; }
+.register-line { font-size: 0.76rem; color: var(--muted); line-height: 1.55; }
+.register-line strong { color: var(--navy); font-weight: 700; margin-right: 0.25rem; }
+.register-contact { font-size: 0.68rem; color: var(--muted); word-break: break-word; }
+.register-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: auto; padding-top: 0.7rem; }
+.register-status.new { background: rgba(154, 127, 82, 0.12); color: var(--warning); }
+.register-status.contacted { background: rgba(31, 107, 82, 0.1); color: var(--success); }
+.register-status.archived { background: rgba(119, 123, 132, 0.12); color: var(--muted); }
+
+/* ============================================================
    COMMUNITY
    ============================================================ */
 .community-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; min-width: 0; }
@@ -1382,6 +1419,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .kpi-grid-small { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .events-admin-grid, .community-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .register-list { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 1040px) {

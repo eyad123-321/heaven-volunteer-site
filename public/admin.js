@@ -11,6 +11,7 @@
     apps: [],
     config: {},
     events: [],
+    eventRegisters: [],
     eventMode: { enabled: false, title: '', description: '', intro: '', initiativeId: '', updatedAt: '' },
     content: {},
     ratings: [],
@@ -25,6 +26,8 @@
     communitySearch: '',
     communityRole: 'all',
     communityStatus: 'all',
+    registerSearch: '',
+    registerStatus: 'all',
     drawerId: null,
     eventModeDirty: false,
     contentDirty: false,
@@ -98,6 +101,7 @@
     ratings: ['/api/admin/ratings', 'GET'],
     config: ['/api/admin/config', 'GET'],
     events: ['/api/admin/events', 'GET'],
+    eventRegisters: ['/api/admin/event-registers', 'GET'],
     saveEvent: ['/api/admin/events', 'POST'],
     saveEventMode: ['/api/admin/event-mode', 'POST'],
     saveContent: ['/api/admin/content', 'POST'],
@@ -106,7 +110,8 @@
     setStatus: (p) => [`/api/admin/applications/${encodeURIComponent(p.id)}/status`, 'POST'],
     saveNotes: (p) => [`/api/admin/applications/${encodeURIComponent(p.id)}/notes`, 'POST'],
     resendEmail: (p) => [`/api/admin/applications/${encodeURIComponent(p.id)}/resend-email`, 'POST'],
-    deleteEvent: (p) => [`/api/admin/events/${encodeURIComponent(p.id)}`, 'DELETE']
+    deleteEvent: (p) => [`/api/admin/events/${encodeURIComponent(p.id)}`, 'DELETE'],
+    setEventRegisterStatus: (p) => [`/api/admin/event-registers/${encodeURIComponent(p.id)}/status`, 'POST']
   };
 
   async function api(action, payload = {}, options = {}) {
@@ -224,7 +229,7 @@
       rejected: list.filter((a) => a.status === 'rejected').length,
       followup: list.filter(needsFollowUp).length,
       initiative: list.filter((a) => (a.eventParticipationChoice || parseExtra(a).eventChoice) === 'yes').length,
-      cities: new Set(list.map((a) => (a.city || parseExtra(a).city || '').trim().toLowerCase()).filter(Boolean)).size
+      cities: new Set(list.map((a) => String(a.city || parseExtra(a).city || '').trim().toLowerCase()).filter(Boolean)).size
     };
   }
 
@@ -305,6 +310,7 @@
     registrations: ['People', 'Registrations'],
     'event-mode': ['Backend', 'Event Mode'],
     events: ['Public story', 'Events & Initiatives'],
+    'event-registers': ['Public interest', 'Event Registers'],
     community: ['People', 'Community Management'],
     content: ['Public voice', 'Website Content'],
     ratings: ['Anonymous', 'Visitor Ratings'],
@@ -337,6 +343,7 @@
     if (view === 'community') renderCommunity();
     if (view === 'event-mode') renderEventMode();
     if (view === 'events') renderEvents();
+    if (view === 'event-registers') renderEventRegisters();
     if (view === 'content') renderContent();
     if (view === 'ratings') renderRatings();
     if (view === 'settings') renderSettings();
@@ -398,6 +405,7 @@
     }
     if ($('side-registrations')) $('side-registrations').textContent = String(c.all);
     if ($('side-ratings')) $('side-ratings').textContent = String(state.ratingSummary.count);
+    if ($('side-event-registers')) $('side-event-registers').textContent = String(state.eventRegisters.length);
     if ($('overview-stamp')) {
       $('overview-stamp').textContent = state.lastSync ? `Synced ${fmtDate(state.lastSync)}` : 'Not synced yet';
     }
@@ -678,6 +686,62 @@
     if (empty) empty.hidden = events.length !== 0;
   }
 
+  function renderEventRegisters() {
+    const listNode = $('register-list');
+    const empty = $('register-empty');
+    if (!listNode) return;
+    const query = state.registerSearch.trim().toLowerCase();
+    const rows = state.eventRegisters
+      .filter((row) => state.registerStatus === 'all' || (row.status || 'new') === state.registerStatus)
+      .filter((row) => {
+        if (!query) return true;
+        return [
+          row.name, row.email, row.eventTitle, row.eventId, row.motivation,
+          row.hobbies, row.details, row.city, row.phone
+        ].join(' ').toLowerCase().includes(query);
+      })
+      .sort((a, b) => String(b.submittedAt || '').localeCompare(String(a.submittedAt || '')));
+
+    if ($('event-registers-count')) {
+      $('event-registers-count').textContent = `${state.eventRegisters.length} register${state.eventRegisters.length === 1 ? '' : 's'}`;
+    }
+
+    listNode.innerHTML = rows.map((row) => {
+      const status = row.status || 'new';
+      const meta = [row.eventTitle || row.eventId || 'Current event', row.availability, row.age ? `Age ${row.age}` : '', row.city]
+        .filter(Boolean).map(esc).join(' · ');
+      const email = String(row.email || '');
+      return `<article class="register-card" data-register="${esc(row.id)}">
+        <div class="register-top">
+          <div>
+            <h3>${esc(row.name || 'Unnamed')}</h3>
+            <p class="register-meta">${meta}</p>
+          </div>
+          <span class="event-status register-status ${esc(status)}">${esc(status)}</span>
+        </div>
+        <p class="register-motivation">“${esc(row.motivation || 'No note shared.')}”</p>
+        ${row.hobbies ? `<p class="register-line"><strong>Hobbies</strong> ${esc(row.hobbies)}</p>` : ''}
+        ${row.details ? `<p class="register-line"><strong>More</strong> ${esc(row.details)}</p>` : ''}
+        <p class="register-contact">${esc(email || 'No email')}${row.phone ? ` · ${esc(row.phone)}` : ''} <span>· ${esc(fmtDate(row.submittedAt))}</span></p>
+        <div class="register-actions">
+          <a class="admin-btn admin-btn-primary admin-btn-mini" href="mailto:${encodeURI(email)}?subject=${encodeURIComponent('HEAVEN event — ' + (row.eventTitle || 'your interest'))}">Reply by email</a>
+          <button type="button" class="admin-btn admin-btn-ok admin-btn-mini" data-register-status="contacted" ${status === 'contacted' ? 'disabled' : ''}>Mark contacted</button>
+          <button type="button" class="admin-btn admin-btn-quiet admin-btn-mini" data-register-status="new" ${status === 'new' ? 'disabled' : ''}>Mark new</button>
+          <button type="button" class="admin-btn admin-btn-danger admin-btn-mini" data-register-status="archived" ${status === 'archived' ? 'disabled' : ''}>Archive</button>
+        </div>
+      </article>`;
+    }).join('');
+
+    if (empty) empty.hidden = rows.length !== 0;
+    if (!rows.length && state.eventRegisters.length && empty) {
+      empty.querySelector('h3').textContent = 'No registers match this view.';
+      empty.querySelector('p').textContent = 'Clear the search or choose another status.';
+    } else if (empty) {
+      empty.querySelector('h3').textContent = 'No event registers yet.';
+      empty.querySelector('p').textContent = 'When someone uses “Express your interest”, their note appears here with the event they chose.';
+    }
+  }
+
   function resetEventForm() {
     if ($('event-form')) $('event-form').hidden = true;
     if ($('event-id')) $('event-id').value = '';
@@ -807,6 +871,64 @@
       } finally {
         del.disabled = false;
       }
+    }
+  });
+
+  /* ============================================================
+     EVENT REGISTERS — filters, status and export
+     ============================================================ */
+  $('register-search')?.addEventListener('input', () => {
+    state.registerSearch = $('register-search').value || '';
+    renderEventRegisters();
+  });
+  $('register-status-filter')?.addEventListener('change', () => {
+    state.registerStatus = $('register-status-filter').value || 'all';
+    renderEventRegisters();
+  });
+  $('register-refresh')?.addEventListener('click', async () => {
+    const button = $('register-refresh');
+    if (button) button.disabled = true;
+    try {
+      await loadEventRegisters(false);
+      renderEventRegisters();
+      showToast('Event registers refreshed.');
+    } finally {
+      if (button) button.disabled = false;
+    }
+  });
+  $('register-export')?.addEventListener('click', () => {
+    if (!state.eventRegisters.length) { showToast('No event registers to export yet.'); return; }
+    const rows = [['Name', 'Email', 'Phone', 'Age', 'City', 'Availability', 'Event', 'Why', 'Hobbies', 'More', 'Status', 'Submitted', 'ID']];
+    state.eventRegisters.forEach((row) => rows.push([
+      row.name, row.email, row.phone, row.age, row.city, row.availability,
+      row.eventTitle || row.eventId, row.motivation, row.hobbies, row.details,
+      row.status, row.submittedAt, row.id
+    ]));
+    downloadCsv(rows, `heaven-event-registers-${new Date().toISOString().slice(0, 10)}.csv`);
+    showToast(`${state.eventRegisters.length} register${state.eventRegisters.length === 1 ? '' : 's'} exported.`);
+  });
+
+  document.addEventListener('click', async (event) => {
+    const action = event.target.closest('[data-register-status]');
+    if (!action) return;
+    const card = action.closest('[data-register]');
+    const id = card?.dataset.register;
+    const found = state.eventRegisters.find((row) => row.id === id);
+    if (!found) return;
+    const status = action.dataset.registerStatus;
+    const previous = found.status || 'new';
+    action.disabled = true;
+    try {
+      const data = await api('setEventRegisterStatus', { id, status });
+      const saved = data.registration || { ...found, status };
+      const idx = state.eventRegisters.findIndex((row) => row.id === id);
+      if (idx !== -1) state.eventRegisters[idx] = saved;
+      renderEventRegisters();
+      showToast(`Register marked ${status}.`);
+    } catch (err) {
+      found.status = previous;
+      action.disabled = false;
+      showToast(err.message || 'Could not update the register.');
     }
   });
 
@@ -1078,6 +1200,17 @@
     }
   }
 
+  async function loadEventRegisters(quiet = true) {
+    try {
+      const data = await api('eventRegisters');
+      state.eventRegisters = Array.isArray(data.registrations) ? data.registrations : [];
+      if (state.view === 'event-registers') renderEventRegisters();
+      if ($('side-event-registers')) $('side-event-registers').textContent = String(state.eventRegisters.length);
+    } catch (err) {
+      if (!quiet) showToast(err.message || 'Could not load event registers.');
+    }
+  }
+
   async function loadPublicConfig() {
     try {
       const data = await api('publicConfig');
@@ -1093,13 +1226,14 @@
 
   async function loadEverything(quiet = false) {
     await loadApplications(quiet);
-    await Promise.all([loadEvents(true), loadPublicConfig(), loadRatings(true)]);
+    await Promise.all([loadEvents(true), loadEventRegisters(true), loadPublicConfig(), loadRatings(true)]);
     state.lastSync = new Date().toISOString();
     renderOverview();
     if (state.view === 'registrations') renderRegistrations();
     if (state.view === 'community') renderCommunity();
     if (state.view === 'event-mode') renderEventMode();
     if (state.view === 'events') renderEvents();
+    if (state.view === 'event-registers') renderEventRegisters();
     if (state.view === 'content') renderContent();
     if (state.view === 'ratings') renderRatings();
     if (state.view === 'settings') renderSettings();
@@ -1570,6 +1704,7 @@
 
   $('export-btn')?.addEventListener('click', () => {
     if (state.view === 'ratings') exportRatings();
+    else if (state.view === 'event-registers') $('register-export')?.click();
     else exportApplications();
   });
   $('settings-export')?.addEventListener('click', exportApplications);

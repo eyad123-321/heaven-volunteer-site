@@ -9,7 +9,7 @@
   <title>HEAVEN — Admin</title>
   <link rel="icon" href="assets/logo.jpg" type="image/jpeg">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
-  <link rel="stylesheet" href="admin.css?v=20261202-transformation">
+  <link rel="stylesheet" href="admin.css?v=20261214-geo-r3">
 </head>
 <body class="admin-body">
 
@@ -69,6 +69,7 @@
         <button type="button" class="side-item" data-view="registrations"><span class="side-icon" aria-hidden="true">▤</span>Registrations<em id="side-registrations">0</em></button>
         <button type="button" class="side-item" data-view="event-mode"><span class="side-icon" aria-hidden="true">✦</span>Event Mode<em class="side-dot" id="side-event-mode"></em></button>
         <button type="button" class="side-item" data-view="events"><span class="side-icon" aria-hidden="true">◇</span>Events &amp; Initiatives</button>
+        <button type="button" class="side-item" data-view="event-registers"><span class="side-icon" aria-hidden="true">◫</span>Event Registers<em id="side-event-registers">0</em></button>
         <button type="button" class="side-item" data-view="community"><span class="side-icon" aria-hidden="true">♡</span>Community</button>
 
         <p class="sidebar-label">Content</p>
@@ -376,6 +377,45 @@
           </div>
         </section>
 
+        <!-- ============ EVENT REGISTERS ============ -->
+        <section class="view" id="view-event-registers" data-view-panel="event-registers" aria-labelledby="event-registers-heading" hidden>
+          <div class="view-head">
+            <div>
+              <p class="view-kicker">Public interest</p>
+              <h2 id="event-registers-heading">Event registers</h2>
+              <p class="view-lead">Everyone who used “Express your interest” for the current event. No volunteer application is created by this form.</p>
+            </div>
+            <span class="view-stamp" id="event-registers-count">0 registers</span>
+          </div>
+
+          <div class="panel register-panel">
+            <div class="register-toolbar">
+              <label class="admin-field register-search">
+                <span>Search</span>
+                <input type="search" id="register-search" placeholder="Name, email, event or note" autocomplete="off">
+              </label>
+              <label class="admin-field">
+                <span>Status</span>
+                <select id="register-status-filter">
+                  <option value="all">All registers</option>
+                  <option value="new">New</option>
+                  <option value="contacted">Contacted</option>
+                  <option value="archived">Archived</option>
+                </select>
+              </label>
+              <button type="button" class="admin-btn admin-btn-quiet" id="register-refresh"><span aria-hidden="true">↻</span> Refresh</button>
+              <button type="button" class="admin-btn admin-btn-quiet" id="register-export"><span aria-hidden="true">↓</span> Export</button>
+            </div>
+
+            <div class="register-list" id="register-list"></div>
+            <div class="empty-state" id="register-empty" hidden>
+              <span class="empty-icon" aria-hidden="true">◫</span>
+              <h3>No event registers yet.</h3>
+              <p>When someone uses “Express your interest”, their note appears here with the event they chose.</p>
+            </div>
+          </div>
+        </section>
+
         <!-- ============ COMMUNITY ============ -->
         <section class="view" id="view-community" data-view-panel="community" aria-labelledby="community-heading" hidden>
           <div class="view-head">
@@ -589,7 +629,7 @@
   <div class="admin-toast" id="toast" role="status" aria-live="polite" aria-hidden="true"></div>
 
   <script src="config.js"></script>
-  <script src="admin.js?v=20261202-transformation"></script>
+  <script src="admin.js?v=20261214-geo-r3"></script>
 </body>
 </html>
 

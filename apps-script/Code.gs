@@ -5,7 +5,7 @@
  * 1. Create/open a Google Apps Script project (standalone or from a Sheet).
  * 2. Paste this file as Code.gs and add appsscript.json (Project Settings > Show manifest).
  * 3. Set Script Properties (Project Settings > Script properties):
- *    - ADMIN_PASSWORD        = your admin password
+ *    - ADMIN_PASSWORD        = (run setAdminPassword('your-password') once in the editor)
  *    - ADMIN_WHATSAPP_NUMBER = 201223572301
  *    - ADMIN_EMAIL           = eyad.mostafa.marzok@gmail.com
  *    - SHEET_ID              = (optional) Google Sheet ID. If omitted, setup() creates/uses a sheet automatically.
@@ -24,11 +24,17 @@ const HEADERS = ['id','name','number','age','email','experience','experienceDeta
 const RATINGS_SHEET_NAME = 'Ratings';
 const RATING_HEADERS = ['id','clientId','rating','note','page','createdAt','updatedAt'];
 
+// Pass-it-on sparks live in their own tab with pre-moderation.
+const SPARKS_SHEET_NAME = 'Sparks';
+const SPARK_HEADERS = ['id','message','author','status','clientId','createdAt','updatedAt'];
+
 // Event Mode, website content and initiatives live in their own tabs.
 const SETTINGS_SHEET_NAME = 'Settings';
 const SETTINGS_HEADERS = ['key','value','updatedAt'];
 const EVENTS_SHEET_NAME = 'Events';
 const EVENT_HEADERS = ['id','title','description','location','date','status','imageUrl','createdAt','updatedAt'];
+const EVENT_REGISTRATIONS_SHEET_NAME = 'EventRegisters';
+const EVENT_REGISTRATION_HEADERS = ['id','eventId','eventTitle','name','email','motivation','hobbies','details','age','city','phone','availability','consent','status','submittedAt','updatedAt'];
 
 const DEFAULT_EVENT_MODE = {
   enabled: false,
@@ -89,8 +95,10 @@ function setup() {
   if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
   ensureHeaders_(sheet);
   getRatingsSheet_();
+  getSparksSheet_();
   getSettingsSheet_();
   getEventsSheet_();
+  getEventRegistrationsSheet_();
   if (!readSetting_('eventMode', null)) writeSetting_('eventMode', Object.assign({}, DEFAULT_EVENT_MODE, { updatedAt: new Date().toISOString() }));
   if (!readSetting_('content', null)) writeSetting_('content', getContent_());
   PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId());
@@ -113,6 +121,14 @@ function getRatingsSheet_() {
   return sheet;
 }
 
+function getSparksSheet_() {
+  const ss = getSpreadsheet_();
+  let sheet = ss.getSheetByName(SPARKS_SHEET_NAME);
+  if (!sheet) sheet = ss.insertSheet(SPARKS_SHEET_NAME);
+  ensureHeaders_(sheet, SPARK_HEADERS);
+  return sheet;
+}
+
 function getSettingsSheet_() {
   const ss = getSpreadsheet_();
   let sheet = ss.getSheetByName(SETTINGS_SHEET_NAME);
@@ -126,6 +142,14 @@ function getEventsSheet_() {
   let sheet = ss.getSheetByName(EVENTS_SHEET_NAME);
   if (!sheet) sheet = ss.insertSheet(EVENTS_SHEET_NAME);
   ensureHeaders_(sheet, EVENT_HEADERS);
+  return sheet;
+}
+
+function getEventRegistrationsSheet_() {
+  const ss = getSpreadsheet_();
+  let sheet = ss.getSheetByName(EVENT_REGISTRATIONS_SHEET_NAME);
+  if (!sheet) sheet = ss.insertSheet(EVENT_REGISTRATIONS_SHEET_NAME);
+  ensureHeaders_(sheet, EVENT_REGISTRATION_HEADERS);
   return sheet;
 }
 
@@ -187,6 +211,41 @@ function eventsToObjects_(values) {
   }).filter(o => o.id);
 }
 
+/** The sheet's own header row, so writes never depend on column order. */
+function sheetHeaderRow_(sheet) {
+  const width = Math.max(sheet.getLastColumn(), 1);
+  return sheet.getRange(1, 1, 1, width).getValues()[0].map(h => clean_(h));
+}
+
+/** Build a full row for appendRow using the sheet's own header order. */
+function sheetRowFor_(sheet, record) {
+  return sheetHeaderRow_(sheet).map(h => (h ? safeCell_(record[h] == null ? '' : record[h]) : ''));
+}
+
+function findRowByValue_(sheet, headerName, value) {
+  const column = sheetHeaderRow_(sheet).indexOf(headerName) + 1;
+  if (column < 1) return -1;
+  const last = sheet.getLastRow();
+  if (last < 2) return -1;
+  const cells = sheet.getRange(2, column, last - 1, 1).getValues();
+  for (let i = 0; i < cells.length; i++) {
+    if (String(cells[i][0]) === String(value)) return i + 2;
+  }
+  return -1;
+}
+
+/** safeCell_ prefixes formula-like values with an apostrophe; undo that on read. */
+function displayCell_(value) {
+  const text = value == null ? '' : String(value);
+  return text.charAt(0) === "'" ? text.slice(1) : text;
+}
+
+function displayRegistration_(row) {
+  const out = {};
+  Object.keys(row).forEach(k => { out[k] = displayCell_(row[k]); });
+  return out;
+}
+
 function publicEvent_(event) {
   return {
     id: event.id,
@@ -196,6 +255,17 @@ function publicEvent_(event) {
     date: event.date,
     imageUrl: event.imageUrl
   };
+}
+
+// The admin password lives only in the ADMIN_PASSWORD Script Property. Run
+// setAdminPassword('…') once from the Apps Script editor to write it; the
+// already-deployed web app picks it up without a redeploy. Nothing secret is
+// stored in this file.
+function setAdminPassword(password) {
+  const value = clean_(password);
+  if (value.length < 8) return 'Choose a password of at least 8 characters.';
+  props_().setProperty('ADMIN_PASSWORD', value);
+  return 'ADMIN_PASSWORD is now set. No redeploy needed.';
 }
 
 function props_() { return PropertiesService.getScriptProperties(); }
@@ -357,7 +427,7 @@ function waLinkForApp_(app, whatsappNumber) {
 function requireAdmin_(body) {
   const cfg = cfg_();
   const pass = clean_(body.password || body.adminPassword || '');
-  if (!cfg.adminPassword) return { ok: true, cfg };
+  if (!cfg.adminPassword) return { ok: false, error: 'Unauthorized' };
   if (pass !== cfg.adminPassword) return { ok: false, error: 'Unauthorized' };
   return { ok: true, cfg };
 }
@@ -559,6 +629,208 @@ function handleRating_(body) {
   return json_({ ok: true });
 }
 
+/** Pass-it-on sparks: validation, burst limit, bounded sheet pruning, public & admin handlers. */
+const MAX_SPARKS_ = 500;
+const MAX_PENDING_SPARKS_ = 200;
+const SPARK_URL_RE_ = /(https?:\/\/|www\.|[a-z0-9-]+\.(com|org|net|io|edu|gov|co|me|ly|eg)\b)/i;
+const SPARK_EMAIL_RE_ = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+const SPARK_PHONE_RE_ = /(?:\+?\d[\d\s\-().]{6,}\d)/;
+const SPARK_HANDLE_RE_ = /(?:^|\s)@[a-z0-9_.]{2,}/i;
+const SPARK_PROFANITY_RE_ = /\b(fuck|shit|bitch|asshole|bastard|slut|whore|cunt|dick|nigger|faggot|retard)\b/i;
+
+function hasDisallowedSparkContent_(text) {
+  if (!text) return '';
+  if (/[<>]/.test(text)) return 'HTML tags are not allowed.';
+  if (SPARK_URL_RE_.test(text) || SPARK_EMAIL_RE_.test(text) || SPARK_PHONE_RE_.test(text) || SPARK_HANDLE_RE_.test(text)) {
+    return 'Links, handles, and contact details are not allowed in sparks.';
+  }
+  if (SPARK_PROFANITY_RE_.test(text)) {
+    return 'Please keep your spark kind and free of offensive language.';
+  }
+  return '';
+}
+
+function validateSpark_(body) {
+  body = body && typeof body === 'object' ? body : {};
+  const errors = {};
+  const message = clean_(body.message).replace(/\s+/g, ' ').trim();
+  const author = clean_(body.author).replace(/\s+/g, ' ').trim();
+  const clientId = clean_(body.clientId).slice(0, 80);
+
+  if (!message || message.length < 3) errors.message = 'Spark message must be at least 3 characters.';
+  else if (message.length > 140) errors.message = 'Spark message must be 140 characters or fewer.';
+  else {
+    const msgIssue = hasDisallowedSparkContent_(message);
+    if (msgIssue) errors.message = msgIssue;
+  }
+
+  if (author.length > 40) errors.author = 'Display name must be 40 characters or fewer.';
+  else if (author) {
+    const authorIssue = hasDisallowedSparkContent_(author);
+    if (authorIssue) errors.author = authorIssue;
+  }
+
+  return {
+    ok: Object.keys(errors).length === 0,
+    errors,
+    data: { message, author, clientId }
+  };
+}
+
+function checkSparkBurstLimit_() {
+  const cache = CacheService.getScriptCache();
+  const key = 'spark_post_burst_v1';
+  const count = Number(cache.get(key) || '0');
+  if (count >= 30) return false;
+  cache.put(key, String(count + 1), 600);
+  return true;
+}
+
+function sparksToObjects_(values) {
+  const [hdr, ...rows] = values;
+  if (!hdr) return [];
+  return rows.map((r, idx) => {
+    const o = { _row: idx + 2 };
+    hdr.forEach((h, i) => { o[h] = r[i] == null ? '' : String(r[i]); });
+    return o;
+  }).filter(o => o.id);
+}
+
+function pruneSparksBeforeInsert_(sheet) {
+  const rows = sparksToObjects_(sheet.getDataRange().getValues());
+  const pending = rows.filter(r => r.status === 'pending').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  if (pending.length >= MAX_PENDING_SPARKS_) {
+    const toDelete = pending.slice(0, pending.length - MAX_PENDING_SPARKS_ + 1).map(r => r._row).sort((a, b) => b - a);
+    toDelete.forEach(rowNum => sheet.deleteRow(rowNum));
+  }
+}
+
+function pruneSparksAfterInsert_(sheet) {
+  const rows = sparksToObjects_(sheet.getDataRange().getValues());
+  if (rows.length <= MAX_SPARKS_) return;
+  const rank = { rejected: 0, pending: 1, approved: 2 };
+  const sorted = rows.slice().sort((a, b) => {
+    const ra = rank[a.status] != null ? rank[a.status] : 1;
+    const rb = rank[b.status] != null ? rank[b.status] : 1;
+    if (ra !== rb) return ra - rb;
+    return a.createdAt.localeCompare(b.createdAt);
+  });
+  const toDelete = sorted.slice(0, rows.length - MAX_SPARKS_).map(r => r._row).sort((a, b) => b - a);
+  toDelete.forEach(rowNum => sheet.deleteRow(rowNum));
+}
+
+function handleSparks_(p) {
+  const rawLimit = parseInt(clean_(p && p.limit) || '5', 10);
+  const limit = Math.min(10, Math.max(1, isNaN(rawLimit) ? 5 : rawLimit));
+  const sheet = getSparksSheet_();
+  const approved = sparksToObjects_(sheet.getDataRange().getValues())
+    .filter(s => s.status === 'approved')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 100);
+  for (let i = approved.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = approved[i];
+    approved[i] = approved[j];
+    approved[j] = tmp;
+  }
+  const sparks = approved.slice(0, limit).map(s => ({
+    id: s.id,
+    message: s.message,
+    author: s.author,
+    createdAt: s.createdAt
+  }));
+  return json_({ ok: true, sparks });
+}
+
+function safeCell_(v) {
+  const s = String(v == null ? '' : v);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+function handleSpark_(body) {
+  const v = validateSpark_(body);
+  if (!v.ok) {
+    return json_({ ok: false, error: v.errors.message || v.errors.author || 'Validation failed', errors: v.errors });
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (!checkSparkBurstLimit_()) {
+      return json_({ ok: false, error: 'Too many requests. Please try again later.' });
+    }
+    const sheet = getSparksSheet_();
+    pruneSparksBeforeInsert_(sheet);
+    const now = new Date().toISOString();
+    const id = Utilities.getUuid();
+    sheet.appendRow([
+      id,
+      safeCell_(v.data.message),
+      safeCell_(v.data.author),
+      'pending',
+      safeCell_(v.data.clientId),
+      now,
+      now
+    ]);
+    pruneSparksAfterInsert_(sheet);
+    return json_({
+      ok: true,
+      spark: { id, message: v.data.message, author: v.data.author, status: 'pending', createdAt: now }
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleAdminSparks_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const filterStatus = clean_(body.status).toLowerCase();
+  const sheet = getSparksSheet_();
+  let sparks = sparksToObjects_(sheet.getDataRange().getValues())
+    .map(s => ({
+      id: s.id,
+      message: s.message,
+      author: s.author,
+      status: s.status || 'pending',
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  if (['pending', 'approved', 'rejected'].includes(filterStatus)) {
+    sparks = sparks.filter(s => s.status === filterStatus);
+  }
+  return json_({ ok: true, sparks: sparks.slice(0, 500) });
+}
+
+function handleSetSparkStatus_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const id = clean_(body.id);
+  const status = clean_(body.status).toLowerCase();
+  if (!['approved', 'rejected', 'pending'].includes(status)) {
+    return json_({ ok: false, error: 'Invalid status' });
+  }
+  const sheet = getSparksSheet_();
+  const row = findRowIndexById_(sheet, id);
+  if (row === -1) return json_({ ok: false, error: 'Not found' });
+  const existing = sheet.getRange(row, 1, 1, SPARK_HEADERS.length).getValues()[0];
+  const now = new Date().toISOString();
+  existing[3] = status;
+  existing[6] = now;
+  sheet.getRange(row, 1, 1, SPARK_HEADERS.length).setValues([existing]);
+  return json_({
+    ok: true,
+    spark: {
+      id: String(existing[0] || ''),
+      message: String(existing[1] || ''),
+      author: String(existing[2] || ''),
+      status,
+      createdAt: String(existing[5] || ''),
+      updatedAt: now
+    }
+  });
+}
+
 /** Admin only: latest ratings plus an average and star breakdown. */
 function handleRatings_(body) {
   const auth = requireAdmin_(body);
@@ -684,6 +956,141 @@ function handlePublicConfig_() {
     content: getContent_(),
     contact: { whatsappNumber: cfg_().whatsappNumber }
   });
+}
+
+function validateEventInterest_(body) {
+  const input = body && typeof body === 'object' ? body : {};
+  const data = {
+    eventId: clean_(input.eventId).slice(0, 80),
+    eventTitle: clean_(input.eventTitle).slice(0, 140),
+    name: clean_(input.name).slice(0, 120),
+    email: clean_(input.email).toLowerCase().slice(0, 160),
+    motivation: clean_(input.motivation).slice(0, 1200),
+    hobbies: clean_(input.hobbies).slice(0, 600),
+    details: clean_(input.details).slice(0, 800),
+    age: clean_(input.age).slice(0, 3),
+    city: clean_(input.city).slice(0, 120),
+    phone: clean_(input.phone).slice(0, 24),
+    availability: clean_(input.availability).slice(0, 80),
+    consent: clean_(input.consent)
+  };
+  const errors = {};
+  if (!data.name) errors.name = 'Please tell us your name.';
+  if (!data.email) errors.email = 'Please add your email.';
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) errors.email = 'Please check the email address.';
+  if (data.age && (!/^\d{1,3}$/.test(data.age) || Number(data.age) < 10 || Number(data.age) > 100)) {
+    errors.age = 'Age should be between 10 and 100.';
+  }
+  if (data.phone && !/^[0-9+\-\s()]{7,24}$/.test(data.phone)) errors.phone = 'Please check the phone number.';
+  if (!data.motivation) errors.motivation = 'Tell us in a sentence why you would like to attend.';
+  else if (data.motivation.length < 12) errors.motivation = 'A little more detail helps us plan.';
+  if (data.consent !== 'yes') errors.consent = 'Please confirm we may contact you.';
+  return { ok: Object.keys(errors).length === 0, errors, data };
+}
+
+function checkEventInterestBurstLimit_() {
+  const cache = CacheService.getScriptCache();
+  const key = 'event_interest_burst_v1';
+  const count = Number(cache.get(key) || '0');
+  return count < 40;
+}
+
+/** Count only accepted registrations, so a run of typos never locks the form. */
+function consumeEventInterestBurst_() {
+  const cache = CacheService.getScriptCache();
+  const key = 'event_interest_burst_v1';
+  const count = Number(cache.get(key) || '0');
+  cache.put(key, String(count + 1), 600);
+}
+
+/** Public: expressions of interest for the current event. */
+function handleEventInterest_(body) {
+  // Silent honeypot.
+  if (clean_(body.website)) return json_({ ok: true, registration: null });
+  if (!checkEventInterestBurstLimit_()) return json_({ ok: false, error: 'Too many submissions right now. Please try again later.' });
+  const v = validateEventInterest_(body);
+  if (!v.ok) return json_({ ok: false, error: 'Please review the highlighted fields.', errors: v.errors });
+  const now = new Date().toISOString();
+  const registration = {
+    id: Utilities.getUuid(),
+    eventId: v.data.eventId,
+    eventTitle: v.data.eventTitle,
+    name: v.data.name,
+    email: v.data.email,
+    motivation: v.data.motivation,
+    hobbies: v.data.hobbies,
+    details: v.data.details,
+    age: v.data.age,
+    city: v.data.city,
+    phone: v.data.phone,
+    availability: v.data.availability,
+    consent: v.data.consent,
+    status: 'new',
+    submittedAt: now,
+    updatedAt: now
+  };
+  const sheet = getEventRegistrationsSheet_();
+  sheet.appendRow(sheetRowFor_(sheet, registration));
+  consumeEventInterestBurst_();
+  const cfg = cfg_();
+  const summary = [
+    'HEAVEN Event Interest',
+    `Event: ${registration.eventTitle || registration.eventId || 'Current event'}`,
+    `Name: ${registration.name}`,
+    `Email: ${registration.email}`,
+    registration.phone ? `Phone: ${registration.phone}` : '',
+    registration.age ? `Age: ${registration.age}` : '',
+    registration.city ? `City / area: ${registration.city}` : '',
+    registration.availability ? `Availability: ${registration.availability}` : '',
+    `Why: ${registration.motivation}`,
+    registration.hobbies ? `Hobbies: ${registration.hobbies}` : '',
+    registration.details ? `More: ${registration.details}` : '',
+    `Submitted: ${registration.submittedAt}`,
+    `ID: ${registration.id}`
+  ].filter(Boolean).join('\n');
+  return json_({
+    ok: true,
+    registration,
+    notify: {
+      whatsappNumber: cfg.whatsappNumber,
+      whatsappLink: 'https://wa.me/' + cfg.whatsappNumber + '?text=' + encodeURIComponent(summary),
+      adminEmail: cfg.adminEmail
+    }
+  });
+}
+
+/** Admin: all event registers. */
+function handleEventRegisters_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const sheet = getEventRegistrationsSheet_();
+  const values = sheet.getLastRow() >= 2 ? sheet.getRange(1, 1, sheet.getLastRow(), Math.max(sheet.getLastColumn(), EVENT_REGISTRATION_HEADERS.length)).getValues() : [EVENT_REGISTRATION_HEADERS];
+  const registrations = eventsToObjects_(values)
+    .map(displayRegistration_)
+    .sort((a, b) => String(b.submittedAt || '').localeCompare(String(a.submittedAt || '')));
+  return json_({ ok: true, registrations });
+}
+
+/** Admin: move one event register between new / contacted / archived. */
+function handleSetEventRegisterStatus_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const id = clean_(body.id);
+  const status = clean_(body.status);
+  if (!['new', 'contacted', 'archived'].includes(status)) return json_({ ok: false, error: 'Invalid status' });
+  const sheet = getEventRegistrationsSheet_();
+  const row = findRowByValue_(sheet, 'id', id);
+  if (row === -1) return json_({ ok: false, error: 'Registration not found.' });
+  const headers = sheetHeaderRow_(sheet);
+  const now = new Date().toISOString();
+  const statusColumn = headers.indexOf('status') + 1;
+  const updatedColumn = headers.indexOf('updatedAt') + 1;
+  if (statusColumn > 0) sheet.getRange(row, statusColumn).setValue(status);
+  if (updatedColumn > 0) sheet.getRange(row, updatedColumn).setValue(now);
+  const values = sheet.getRange(row, 1, 1, headers.length).getValues()[0];
+  const registration = {};
+  headers.forEach((h, i) => { if (h) registration[h] = values[i] == null ? '' : values[i]; });
+  return json_({ ok: true, registration: displayRegistration_(registration) });
 }
 
 /** Admin: master Event Mode switch plus its public copy. */
@@ -831,10 +1238,17 @@ function doPost(e) {
     if (action === 'submit') return handleSubmit_(body);
     if (action === 'rating') return handleRating_(body);
     if (action === 'ratings') return handleRatings_(body);
+    if (action === 'spark') return handleSpark_(body);
+    if (action === 'sparks') return handleSparks_(body);
+    if (action === 'adminSparks') return handleAdminSparks_(body);
+    if (action === 'setSparkStatus') return handleSetSparkStatus_(body);
     if (action === 'setStatus') return handleSetStatus_(body);
     if (action === 'resendEmail') return handleResendEmail_(body);
     if (action === 'list') return handleList_(body);
     if (action === 'publicConfig') return handlePublicConfig_();
+    if (action === 'eventInterest') return handleEventInterest_(body);
+    if (action === 'eventRegisters') return handleEventRegisters_(body);
+    if (action === 'setEventRegisterStatus') return handleSetEventRegisterStatus_(body);
     if (action === 'saveEventMode') return handleSaveEventMode_(body);
     if (action === 'events') return handleEvents_(body);
     if (action === 'saveEvent') return handleSaveEvent_(body);
@@ -852,15 +1266,11 @@ function doGet(e) {
   try {
     const p = (e && e.parameter) || {};
     const action = clean_(p.action);
-    if (action === 'list') return handleList_(p);
-    if (action === 'ratings') return handleRatings_(p);
-    if (action === 'publicConfig') return handlePublicConfig_();
-    if (action === 'events') return handleEvents_(p);
-    if (action === 'config') {
-      const auth = requireAdmin_(p);
-      if (!auth.ok) return json_({ ok: false, error: auth.error });
-      return json_({ ok: true, adminEmail: auth.cfg.adminEmail, whatsappNumber: auth.cfg.whatsappNumber, gmailConfigured: true });
+    if (['list', 'ratings', 'adminSparks', 'events', 'config', 'eventRegisters'].includes(action)) {
+      return json_({ ok: false, error: 'Use POST for admin actions.' });
     }
+    if (action === 'sparks') return handleSparks_(p);
+    if (action === 'publicConfig') return handlePublicConfig_();
     if (action === 'ping') return json_({ ok: true, service: 'HEAVEN' });
     return json_({ ok: true, service: 'HEAVEN', message: 'Use POST action=submit or admin actions with password.' });
   } catch (err) {

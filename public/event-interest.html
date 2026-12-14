@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Tell HEAVEN why you would like to attend the current event. Share a little about yourself and what you enjoy.">
+  <meta name="theme-color" content="#09182B">
+  <meta name="robots" content="noindex,follow">
+  <title>Express your interest — HEAVEN</title>
+  <link rel="icon" href="assets/logo.jpg" type="image/jpeg">
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <style>
+    :root {
+      --ink: #09182B;
+      --ink-2: #0C2038;
+      --navy: #102A47;
+      --ivory: #F7F3EC;
+      --paper: #FBF9F4;
+      --gold: #D9A441;
+      --gold-bright: #f2c46b;
+      --text: #22303f;
+      --muted: #5d6b78;
+      --line-light: rgba(16, 36, 61, 0.14);
+      --serif: "Playfair Display", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      --sans: "DM Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      min-height: 100svh;
+      font-family: var(--sans);
+      line-height: 1.65;
+      color: var(--ivory);
+      background:
+        radial-gradient(900px 640px at 82% -6%, #12304f 0%, rgba(18, 48, 79, 0) 62%),
+        radial-gradient(820px 620px at 4% 30%, #0d2238 0%, rgba(13, 34, 56, 0) 58%),
+        var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    .page {
+      width: min(100% - 2.5rem, 1080px);
+      margin-inline: auto;
+      padding-block: clamp(1.6rem, 4vw, 3.2rem) 3rem;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 1.4rem;
+      border-bottom: 1px solid rgba(226, 197, 141, 0.2);
+    }
+    .brand { display: inline-flex; align-items: center; gap: 0.8rem; color: inherit; text-decoration: none; }
+    .brand img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; border: 1px solid rgba(226, 197, 141, 0.35); }
+    .brand strong { display: block; font-size: 0.92rem; letter-spacing: 0.28em; }
+    .brand small { display: block; font-size: 0.62rem; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(245, 240, 230, 0.5); }
+    .back { min-height: 44px; display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(245, 240, 230, 0.68); text-decoration: none; }
+    .back:hover, .back:focus-visible { color: var(--gold-bright); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+      gap: clamp(1.6rem, 4vw, 3.4rem);
+      align-items: start;
+      padding-top: clamp(1.8rem, 4vw, 3rem);
+    }
+    .intro { position: relative; }
+    .intro::after {
+      content: "";
+      display: block;
+      width: clamp(56px, 7vw, 92px);
+      height: 12px;
+      margin-top: 1.6rem;
+      border-top: 1px solid var(--gold);
+      border-bottom: 1px solid var(--gold);
+      opacity: 0.4;
+      transform: skewX(-34deg);
+    }
+    .kicker { display: flex; align-items: center; gap: 0.8rem; margin: 0 0 1.1rem; font-size: 0.66rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold-bright); }
+    .kicker::before { content: ""; width: 34px; height: 1px; background: var(--gold); }
+    h1 { margin: 0; font-family: var(--serif); font-weight: 500; font-size: clamp(1.9rem, min(3.6vw, 5vh), 2.9rem); line-height: 1.06; letter-spacing: -0.02em; text-wrap: balance; }
+    .intro p { margin: 1.1rem 0 0; max-width: 42ch; font-size: 0.95rem; color: rgba(245, 240, 230, 0.7); }
+    .note { margin-top: 1.6rem; padding-top: 1.1rem; border-top: 1px solid rgba(226, 197, 141, 0.2); font-size: 0.74rem; line-height: 1.6; color: rgba(245, 240, 230, 0.68); }
+    .note a { color: var(--gold-bright); text-underline-offset: 0.2em; }
+
+    .card {
+      position: relative;
+      padding: clamp(1.2rem, 3vw, 2.2rem);
+      background: var(--paper);
+      color: var(--text);
+      border: 1px solid rgba(16, 36, 61, 0.12);
+      border-radius: 4px;
+      box-shadow: 14px 14px 0 -1px rgba(226, 197, 141, 0.12);
+    }
+    .card::after { content: ""; position: absolute; top: 0; right: 0; width: 40px; height: 40px; border-top: 1px solid rgba(200, 168, 107, 0.55); border-right: 1px solid rgba(200, 168, 107, 0.55); }
+    .event-chip { display: flex; align-items: center; gap: 0.5rem; width: fit-content; max-width: 100%; margin: 0 0 1.2rem; padding: 0.3rem 0.7rem; border: 1px solid rgba(16, 36, 61, 0.18); border-radius: 999px; font-size: 0.58rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--navy); }
+    .event-chip > span[aria-hidden="true"] { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+    .event-chip span + span { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    h2 { margin: 0; font-family: var(--serif); font-weight: 500; font-size: clamp(1.35rem, 2.4vw, 1.8rem); line-height: 1.2; color: var(--navy); }
+    .sub { margin: 0.35rem 0 1.4rem; font-size: 0.82rem; color: var(--muted); }
+
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 1rem; }
+    .field { display: flex; flex-direction: column; gap: 0.3rem; }
+    .field.full { grid-column: 1 / -1; }
+    .field-label { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--navy); }
+    .field-label i { font-style: normal; color: var(--gold); }
+    input, select, textarea {
+      width: 100%;
+      min-height: 46px;
+      padding: 0.65rem 0.8rem;
+      font: inherit;
+      font-size: 0.92rem;
+      color: var(--text);
+      background: #fffdf8;
+      border: 1px solid rgba(16, 36, 61, 0.2);
+      border-radius: 2px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    textarea { min-height: 108px; resize: vertical; }
+    input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; border-color: var(--navy); }
+    .invalid { border-color: #a3402f !important; box-shadow: 0 0 0 1px rgba(163, 64, 47, 0.25); }
+    .field-error { min-height: 0.9rem; font-size: 0.7rem; color: #a3402f; }
+    .consent { display: flex; align-items: flex-start; gap: 0.6rem; margin-top: 1rem; font-size: 0.78rem; color: var(--muted); }
+    .consent input { width: 18px; min-height: 18px; margin-top: 0.18rem; flex: none; accent-color: var(--navy); }
+    .honey { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin-top: 1.2rem; }
+    .btn { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; padding: 0.7rem 1.4rem; border: 1px solid var(--navy); border-radius: 2px; font-size: 0.76rem; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; cursor: pointer; transition: transform 0.25s var(--ease-out), background 0.25s ease, color 0.25s ease; }
+    .btn-primary { background: var(--navy); color: var(--ivory); }
+    .btn-primary:hover:not(:disabled), .btn-primary:focus-visible:not(:disabled) { background: var(--ink); transform: translateY(-2px); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .form-status { margin: 0.2rem 0 0; font-size: 0.78rem; color: #a3402f; }
+    .form-status:empty { display: none; }
+    .privacy { margin: 1rem 0 0; font-size: 0.7rem; color: var(--muted); }
+    .privacy a { color: var(--navy); text-underline-offset: 0.2em; }
+
+    .success { text-align: left; padding-block: 1rem 0.4rem; }
+    .success-mark { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 1.2rem; border: 1px solid rgba(200, 168, 107, 0.6); border-radius: 16px; font-family: var(--serif); font-size: 1.6rem; color: var(--navy); }
+    .success h2 { }
+    .success h2:focus { outline: none; }
+    .success p { margin: 0.7rem 0 0; font-size: 0.92rem; color: var(--muted); }
+    .success .btn { margin-top: 1.4rem; }
+
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .intro p { max-width: 100%; }
+    }
+    @media (max-width: 560px) {
+      .page { width: min(100% - 1.6rem, 1080px); }
+      .grid { grid-template-columns: minmax(0, 1fr); }
+      .brand small { display: none; }
+      .actions .btn { flex: 1 1 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: 0.001ms !important; animation-duration: 0.001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <a class="brand" href="index.html">
+        <img src="assets/logo.jpg" alt="" width="800" height="800" decoding="async">
+        <span><strong>HEAVEN</strong><small>Volunteer community</small></span>
+      </a>
+      <a class="back" href="index.html#events"><span aria-hidden="true">←</span> Back to events</a>
+    </header>
+
+    <main class="layout" id="main">
+      <div class="intro">
+        <p class="kicker">Express your interest</p>
+        <h1 id="page-title">Join us for the current event.</h1>
+        <p>Tell us a little about yourself and why this event matters to you. The HEAVEN team reads every response and will contact you with the next steps.</p>
+        <p class="note">Your answers go only to the HEAVEN team. Read our <a href="privacy.html">privacy notice</a>.</p>
+      </div>
+
+      <div class="card">
+        <p class="event-chip" id="event-chip"><span aria-hidden="true"></span><span id="event-chip-text">Current HEAVEN event</span></p>
+
+        <noscript>
+          <p class="form-status">This form needs JavaScript. Please message the HEAVEN team on WhatsApp and we will add you by hand.</p>
+        </noscript>
+
+        <form id="interest-form" novalidate>
+          <h2>Your details</h2>
+          <p class="sub">Fields marked <i>*</i> are required.</p>
+
+          <div class="grid">
+            <label class="field">
+              <span class="field-label">Full name <i>*</i></span>
+              <input type="text" name="name" id="name" autocomplete="name" maxlength="120" required placeholder="Your full name" aria-describedby="err-name">
+              <small class="field-error" id="err-name" data-error-for="name"></small>
+            </label>
+            <label class="field">
+              <span class="field-label">Email <i>*</i></span>
+              <input type="email" name="email" id="email" autocomplete="email" maxlength="160" required placeholder="you@example.com" aria-describedby="err-email">
+              <small class="field-error" id="err-email" data-error-for="email"></small>
+            </label>
+            <label class="field">
+              <span class="field-label">Age <em>optional</em></span>
+              <input type="number" name="age" id="age" min="10" max="100" inputmode="numeric" placeholder="Your age" aria-describedby="err-age">
+              <small class="field-error" id="err-age" data-error-for="age"></small>
+            </label>
+            <label class="field">
+              <span class="field-label">City / area <em>optional</em></span>
+              <input type="text" name="city" id="city" autocomplete="address-level2" maxlength="120" placeholder="Where you are based" aria-describedby="err-city">
+              <small class="field-error" id="err-city" data-error-for="city"></small>
+            </label>
+            <label class="field">
+              <span class="field-label">Phone <em>optional</em></span>
+              <input type="tel" name="phone" id="phone" autocomplete="tel" maxlength="24" placeholder="So we can reach you faster" aria-describedby="err-phone">
+              <small class="field-error" id="err-phone" data-error-for="phone"></small>
+            </label>
+            <label class="field">
+              <span class="field-label">When could you attend? <em>optional</em></span>
+              <select name="availability" id="availability" aria-describedby="err-availability">
+                <option value="">Select availability</option>
+                <option value="Weekday mornings">Weekday mornings</option>
+                <option value="Weekday afternoons">Weekday afternoons</option>
+                <option value="Weekday evenings">Weekday evenings</option>
+                <option value="Weekends">Weekends</option>
+                <option value="Flexible">Flexible</option>
+              </select>
+              <small class="field-error" id="err-availability" data-error-for="availability"></small>
+            </label>
+            <label class="field full">
+              <span class="field-label">Why would you like to attend? <i>*</i></span>
+              <textarea name="motivation" id="motivation" maxlength="1200" required placeholder="What draws you to this event, and what would you like to offer?" aria-describedby="err-motivation"></textarea>
+              <small class="field-error" id="err-motivation" data-error-for="motivation"></small>
+            </label>
+            <label class="field full">
+              <span class="field-label">Hobbies and interests <em>optional</em></span>
+              <textarea name="hobbies" id="hobbies" maxlength="600" placeholder="Music, art, games, reading, sport — anything you enjoy." aria-describedby="err-hobbies"></textarea>
+              <small class="field-error" id="err-hobbies" data-error-for="hobbies"></small>
+            </label>
+            <label class="field full">
+              <span class="field-label">Anything else we should know? <em>optional</em></span>
+              <textarea name="details" id="details" maxlength="800" placeholder="Access needs, a skill you can share, or a small detail that helps us welcome you." aria-describedby="err-details"></textarea>
+              <small class="field-error" id="err-details" data-error-for="details"></small>
+            </label>
+            <div class="honey">
+              <label>Website <input type="text" name="website" id="website" tabindex="-1" autocomplete="off" aria-hidden="true"></label>
+            </div>
+          </div>
+
+          <label class="consent">
+            <input type="checkbox" name="consent" id="consent" value="yes" required aria-describedby="err-consent">
+            <span>I agree that HEAVEN may use these details to contact me about this event. <i>*</i></span>
+          </label>
+          <small class="field-error" id="err-consent" data-error-for="consent"></small>
+
+          <p class="form-status" id="form-status" role="alert"></p>
+
+          <div class="actions">
+            <button type="submit" class="btn btn-primary" id="submit-btn"><span>Send my interest</span></button>
+            <a class="btn" href="index.html#events">Cancel</a>
+          </div>
+          <p class="privacy">We only use your answers to organise this event. Read the <a href="privacy.html">privacy notice</a>.</p>
+        </form>
+
+        <div class="success" id="form-success" hidden>
+          <div class="success-mark" aria-hidden="true">✦</div>
+          <h2 tabindex="-1">Thank you — we have your note.</h2>
+          <p>The HEAVEN team will read it with care and contact you at the email you shared.</p>
+          <a class="btn btn-primary" href="index.html">Back to HEAVEN</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="event-interest.js?v=20261214-geo-r3"></script>
+</body>
+</html>

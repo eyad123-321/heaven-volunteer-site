@@ -118,6 +118,7 @@
     featureTitle: $('event-feature-title'),
     featureDesc: $('event-feature-description'),
     featureIntro: $('event-feature-intro'),
+    featureCta: $('event-interest-cta'),
     grid: $('events-grid'),
     empty: $('events-empty'),
     status: $('events-status'),
@@ -197,15 +198,22 @@
           els.featureIntro.textContent = mode.intro || '';
           els.featureIntro.hidden = !mode.intro;
         }
+        if (els.featureCta) {
+          const title = mode.title || 'Hospital Companion Initiative';
+          const eventId = mode.initiativeId || 'initiative';
+          els.featureCta.href = `event-interest.html?event=${encodeURIComponent(eventId)}&title=${encodeURIComponent(title)}`;
+          els.featureCta.target = '_blank';
+          els.featureCta.rel = 'noopener';
+        }
       }
     }
     if (els.grid) els.grid.innerHTML = events.map(eventCard).join('');
-    if (els.empty) els.empty.hidden = events.length > 0;
+    if (els.empty) els.empty.hidden = events.length > 0 || mode.enabled;
     if (els.status) {
       els.status.hidden = false;
       els.status.textContent = events.length
-        ? `${events.length} published initiative${events.length === 1 ? '' : 's'}`
-        : 'No published events right now.';
+        ? `${events.length} published event${events.length === 1 ? '' : 's'}`
+        : (mode.enabled ? 'Interest is open for the current initiative.' : 'No published events right now.');
     }
   };
 
