@@ -124,6 +124,16 @@
     .field-error { min-height: 0.9rem; font-size: 0.7rem; color: #a3402f; }
     .consent { display: flex; align-items: flex-start; gap: 0.6rem; margin-top: 1rem; font-size: 0.78rem; color: var(--muted); }
     .consent input { width: 18px; min-height: 18px; margin-top: 0.18rem; flex: none; accent-color: var(--navy); }
+    .choices { border: 0; margin: 0; padding: 0; min-width: 0; }
+    .choices.full { grid-column: 1 / -1; }
+    .choices legend { padding: 0; }
+    .choices-hint { margin: 0.15rem 0 0; font-size: 0.78rem; color: var(--muted); }
+    .choice-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.55rem; }
+    .choice { display: flex; align-items: center; gap: 0.55rem; padding: 0.55rem 0.7rem; border: 1px solid rgba(16, 36, 61, 0.18); border-radius: 2px; background: #fffdf8; font-size: 0.88rem; color: var(--text); cursor: pointer; transition: border-color 0.2s ease, background 0.2s ease; }
+    .choice input { width: 18px; height: 18px; min-height: 18px; flex: none; accent-color: var(--navy); }
+    .choice:has(input:checked) { border-color: var(--navy); background: #eef2f8; }
+    .choice:has(input:focus-visible) { outline: 2px solid var(--navy); outline-offset: 2px; }
+    .choices.invalid .choice-list { box-shadow: 0 0 0 1px rgba(163, 64, 47, 0.55); outline: 1px solid rgba(163, 64, 47, 0.4); outline-offset: 3px; }
     .honey { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin-top: 1.2rem; }
     .btn { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; padding: 0.7rem 1.4rem; border: 1px solid var(--navy); border-radius: 2px; font-size: 0.76rem; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; cursor: pointer; transition: transform 0.25s var(--ease-out), background 0.25s ease, color 0.25s ease; }
@@ -149,6 +159,7 @@
     @media (max-width: 560px) {
       .page { width: min(100% - 1.6rem, 1080px); }
       .grid { grid-template-columns: minmax(0, 1fr); }
+      .choice-list { grid-template-columns: minmax(0, 1fr); }
       .brand small { display: none; }
       .actions .btn { flex: 1 1 100%; }
     }
@@ -225,10 +236,23 @@
               </select>
               <small class="field-error" id="err-availability" data-error-for="availability"></small>
             </label>
+            <fieldset class="choices full" id="activities-field">
+              <legend class="field-label">Why would you like to attend? <i>*</i></legend>
+              <p class="choices-hint">Choose one or more ways you can help, then tell us more below.</p>
+              <div class="choice-list">
+                <label class="choice"><input type="checkbox" name="activity" value="Face art for children"> Face art for children</label>
+                <label class="choice"><input type="checkbox" name="activity" value="Story teller"> Story teller</label>
+                <label class="choice"><input type="checkbox" name="activity" value="Art teacher"> Art teacher</label>
+                <label class="choice"><input type="checkbox" name="activity" value="Physical games"> Physical games</label>
+                <label class="choice"><input type="checkbox" name="activity" value="Bringing toys"> Bringing toys</label>
+                <label class="choice"><input type="checkbox" name="activity" value="Paper art (origami)"> Paper art (origami)</label>
+              </div>
+              <small class="field-error" id="err-activities" data-error-for="activities"></small>
+            </fieldset>
             <label class="field full">
-              <span class="field-label">Why would you like to attend? <i>*</i></span>
-              <textarea name="motivation" id="motivation" maxlength="1200" required placeholder="What draws you to this event, and what would you like to offer?" aria-describedby="err-motivation"></textarea>
-              <small class="field-error" id="err-motivation" data-error-for="motivation"></small>
+              <span class="field-label">Tell us more about what you can do in the choices you picked <i>*</i></span>
+              <textarea name="attendMore" id="attend-more" maxlength="1200" required placeholder="For example: I can paint simple face designs for children for an hour or two." aria-describedby="err-attendMore"></textarea>
+              <small class="field-error" id="err-attendMore" data-error-for="attendMore"></small>
             </label>
             <label class="field full">
               <span class="field-label">Hobbies and interests <em>optional</em></span>
@@ -271,6 +295,6 @@
   </div>
 
   <script src="config.js"></script>
-  <script src="event-interest.js?v=20261214-geo-r3"></script>
+  <script src="event-interest.js?v=20261214-geo-r4"></script>
 </body>
 </html>

@@ -902,6 +902,19 @@ function handleSetStatus_(body) {
   return json_({ ok: true, application: { ...app, whatsappLink: waLinkForApp_(app, auth.cfg.whatsappNumber) }, emailSent, emailError, emailType });
 }
 
+/** Admin: permanently remove one volunteer application. */
+function handleDeleteApplication_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const id = clean_(body.id);
+  if (!id) return json_({ ok: false, error: 'Not found' });
+  const sheet = getSheet_();
+  const row = findRowIndexById_(sheet, id);
+  if (row === -1) return json_({ ok: false, error: 'Not found' });
+  sheet.deleteRow(row);
+  return json_({ ok: true, deleted: id });
+}
+
 function handleResendEmail_(body) {
   const auth = requireAdmin_(body);
   if (!auth.ok) return json_({ ok: false, error: auth.error });
@@ -1093,6 +1106,19 @@ function handleSetEventRegisterStatus_(body) {
   return json_({ ok: true, registration: displayRegistration_(registration) });
 }
 
+/** Admin: permanently remove one event registration. */
+function handleDeleteEventRegister_(body) {
+  const auth = requireAdmin_(body);
+  if (!auth.ok) return json_({ ok: false, error: auth.error });
+  const id = clean_(body.id);
+  if (!id) return json_({ ok: false, error: 'Registration not found.' });
+  const sheet = getEventRegistrationsSheet_();
+  const row = findRowByValue_(sheet, 'id', id);
+  if (row === -1) return json_({ ok: false, error: 'Registration not found.' });
+  sheet.deleteRow(row);
+  return json_({ ok: true, deleted: id });
+}
+
 /** Admin: master Event Mode switch plus its public copy. */
 function handleSaveEventMode_(body) {
   const auth = requireAdmin_(body);
@@ -1243,12 +1269,14 @@ function doPost(e) {
     if (action === 'adminSparks') return handleAdminSparks_(body);
     if (action === 'setSparkStatus') return handleSetSparkStatus_(body);
     if (action === 'setStatus') return handleSetStatus_(body);
+    if (action === 'deleteApplication') return handleDeleteApplication_(body);
     if (action === 'resendEmail') return handleResendEmail_(body);
     if (action === 'list') return handleList_(body);
     if (action === 'publicConfig') return handlePublicConfig_();
     if (action === 'eventInterest') return handleEventInterest_(body);
     if (action === 'eventRegisters') return handleEventRegisters_(body);
     if (action === 'setEventRegisterStatus') return handleSetEventRegisterStatus_(body);
+    if (action === 'deleteEventRegister') return handleDeleteEventRegister_(body);
     if (action === 'saveEventMode') return handleSaveEventMode_(body);
     if (action === 'events') return handleEvents_(body);
     if (action === 'saveEvent') return handleSaveEvent_(body);

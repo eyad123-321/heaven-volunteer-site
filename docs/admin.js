@@ -111,7 +111,9 @@
     saveNotes: (p) => [`/api/admin/applications/${encodeURIComponent(p.id)}/notes`, 'POST'],
     resendEmail: (p) => [`/api/admin/applications/${encodeURIComponent(p.id)}/resend-email`, 'POST'],
     deleteEvent: (p) => [`/api/admin/events/${encodeURIComponent(p.id)}`, 'DELETE'],
-    setEventRegisterStatus: (p) => [`/api/admin/event-registers/${encodeURIComponent(p.id)}/status`, 'POST']
+    setEventRegisterStatus: (p) => [`/api/admin/event-registers/${encodeURIComponent(p.id)}/status`, 'POST'],
+    deleteEventRegister: (p) => [`/api/admin/event-registers/${encodeURIComponent(p.id)}`, 'DELETE'],
+    deleteApplication: (p) => [`/api/admin/applications/${encodeURIComponent(p.id)}`, 'DELETE']
   };
 
   async function api(action, payload = {}, options = {}) {
@@ -575,7 +577,10 @@
         </div>
       </div>
       <div class="reg-status"><span class="status status-${esc(status)}">${esc(status)}</span></div>
-      <button type="button" class="reg-open" data-open-app="${esc(app.id)}" aria-label="View details for ${esc(app.name || 'volunteer')}">→</button>
+      <div class="reg-actions">
+        <button type="button" class="reg-open" data-open-app="${esc(app.id)}" aria-label="View details for ${esc(app.name || 'volunteer')}">→</button>
+        <button type="button" class="admin-btn admin-btn-danger admin-btn-mini" data-delete-application="${esc(app.id)}" aria-label="Delete application for ${esc(app.name || 'volunteer')}">Delete</button>
+      </div>
     </article>`;
   }
 
@@ -655,7 +660,10 @@
         return `<div class="interested-row">
           <div><strong>${esc(app.name || 'Unnamed volunteer')}</strong><small>${esc(app.email || 'No email')} · ${esc(app.number || 'No phone')}</small></div>
           <div><small>${esc(x.eventInterest || 'No contribution chosen')} · ${esc(x.eventAvailability || 'Availability not given')}</small>${x.eventDetails ? `<p>${esc(x.eventDetails)}</p>` : ''}</div>
-          <button type="button" class="admin-btn admin-btn-quiet admin-btn-mini" data-open-app="${esc(app.id)}">Open</button>
+          <div class="row-actions">
+            <button type="button" class="admin-btn admin-btn-quiet admin-btn-mini" data-open-app="${esc(app.id)}">Open</button>
+            <button type="button" class="admin-btn admin-btn-danger admin-btn-mini" data-delete-application="${esc(app.id)}" aria-label="Delete application for ${esc(app.name || 'volunteer')}">Delete</button>
+          </div>
         </div>`;
       }).join('');
     if (empty) empty.hidden = interested.length !== 0;
@@ -728,6 +736,7 @@
           <button type="button" class="admin-btn admin-btn-ok admin-btn-mini" data-register-status="contacted" ${status === 'contacted' ? 'disabled' : ''}>Mark contacted</button>
           <button type="button" class="admin-btn admin-btn-quiet admin-btn-mini" data-register-status="new" ${status === 'new' ? 'disabled' : ''}>Mark new</button>
           <button type="button" class="admin-btn admin-btn-danger admin-btn-mini" data-register-status="archived" ${status === 'archived' ? 'disabled' : ''}>Archive</button>
+          <button type="button" class="admin-btn admin-btn-danger admin-btn-mini" data-delete-register="${esc(row.id)}" aria-label="Delete registration for ${esc(row.name || 'participant')}">Delete</button>
         </div>
       </article>`;
     }).join('');
@@ -909,6 +918,31 @@
   });
 
   document.addEventListener('click', async (event) => {
+    const deleteRegister = event.target.closest('[data-delete-register]');
+    if (deleteRegister) {
+      const regCard = deleteRegister.closest('[data-register]');
+      const regId = regCard?.dataset.register;
+      const found = state.eventRegisters.find((row) => row.id === regId);
+      if (!found) return;
+      const ok = await confirmAction({
+        title: 'Delete this registration?',
+        copy: `${found.name || 'This participant'}'s interest${found.eventTitle ? ` in “${found.eventTitle}”` : ''} will be permanently removed. This cannot be undone.`,
+        okLabel: 'Delete registration'
+      });
+      if (!ok) return;
+      deleteRegister.disabled = true;
+      try {
+        await api('deleteEventRegister', { id: regId });
+        state.eventRegisters = state.eventRegisters.filter((row) => row.id !== regId);
+        renderEventRegisters();
+        showToast('Registration deleted.');
+      } catch (err) {
+        showToast(err.message || 'Could not delete the registration.');
+      } finally {
+        deleteRegister.disabled = false;
+      }
+      return;
+    }
     const action = event.target.closest('[data-register-status]');
     if (!action) return;
     const card = action.closest('[data-register]');
@@ -982,6 +1016,7 @@
         <div class="community-actions">
           <button type="button" class="admin-btn admin-btn-quiet admin-btn-mini" data-open-app="${esc(app.id)}">View</button>
           <a class="admin-btn admin-btn-quiet admin-btn-mini" href="${esc(volunteerRequestLink(app))}" target="_blank" rel="noopener">WhatsApp</a>
+          <button type="button" class="admin-btn admin-btn-danger admin-btn-mini" data-delete-application="${esc(app.id)}" aria-label="Delete application for ${esc(app.name || 'volunteer')}">Delete</button>
         </div>
       </article>`;
     }).join('');
@@ -1349,6 +1384,7 @@
   });
 
   document.addEventListener('click', (event) => {
+    if (event.target.closest('[data-delete-application]')) return;
     const open = event.target.closest('[data-open-app]');
     if (open) {
       event.preventDefault();
@@ -1456,6 +1492,7 @@
           <button type="button" class="admin-btn admin-btn-danger" data-set-status="rejected" ${status === 'rejected' ? 'disabled' : ''}>Reject</button>
           <button type="button" class="admin-btn admin-btn-quiet" data-set-status="pending" ${status === 'pending' ? 'disabled' : ''}>Mark pending</button>
           ${['accepted', 'rejected'].includes(status) ? `<button type="button" class="admin-btn admin-btn-quiet" data-resend-email="${esc(app.id)}">${status === 'rejected' ? 'Resend rejection email' : 'Resend acceptance email'}</button>` : ''}
+          <button type="button" class="admin-btn admin-btn-danger" data-delete-application="${esc(app.id)}">Delete application</button>
         </div>
       </section>`;
   }
@@ -1558,6 +1595,30 @@
   }
 
   document.addEventListener('click', async (event) => {
+    const deleteAppButton = event.target.closest('[data-delete-application]');
+    if (deleteAppButton) {
+      const app = state.apps.find((item) => item.id === deleteAppButton.dataset.deleteApplication);
+      if (!app) return;
+      const ok = await confirmAction({
+        title: 'Delete this application?',
+        copy: `${app.name || 'This volunteer'}'s application will be permanently removed from the dashboard and database. This cannot be undone.`,
+        okLabel: 'Delete application'
+      });
+      if (!ok) return;
+      deleteAppButton.disabled = true;
+      try {
+        await api('deleteApplication', { id: app.id });
+        state.apps = state.apps.filter((item) => item.id !== app.id);
+        if (state.drawerId === app.id) closeDrawer();
+        refreshDerivedViews();
+        renderRegistrations();
+        showToast('Application deleted.');
+      } catch (err) {
+        showToast(err.message || 'Could not delete the application.');
+        deleteAppButton.disabled = false;
+      }
+      return;
+    }
     const statusButton = event.target.closest('[data-set-status]');
     if (statusButton && state.drawerId) {
       await changeStatus(state.drawerId, statusButton.dataset.setStatus, statusButton);

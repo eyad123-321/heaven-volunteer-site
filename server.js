@@ -674,6 +674,12 @@ app.post('/api/admin/event-registers/:id/status', auth, (req, res) => {
   res.json({ ok: true, registration });
 });
 
+app.delete('/api/admin/event-registers/:id', auth, (req, res) => {
+  const result = db.prepare('DELETE FROM event_registrations WHERE id = ?').run(req.params.id);
+  if (!result.changes) return res.status(404).json({ error: 'Registration not found.' });
+  res.json({ ok: true, deleted: req.params.id });
+});
+
 // Admin list
 app.get('/api/admin/applications', auth, (req, res) => {
   const apps = db.prepare('SELECT * FROM applications ORDER BY submittedAt DESC').all().map(row => ({ ...row, whatsappLink: `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(formatDetails(row))}` }));
@@ -742,6 +748,13 @@ app.post('/api/admin/applications/:id/status', auth, async (req, res) => {
   });
 
   res.json({ ok: true, application: { ...appEntry, whatsappLink: `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(formatDetails(appEntry))}` }, emailSent, emailError, emailType });
+});
+
+// Admin: delete a volunteer application
+app.delete('/api/admin/applications/:id', auth, (req, res) => {
+  const result = db.prepare('DELETE FROM applications WHERE id = ?').run(req.params.id);
+  if (!result.changes) return res.status(404).json({ error: 'Not found' });
+  res.json({ ok: true, deleted: req.params.id });
 });
 
 // Resend email

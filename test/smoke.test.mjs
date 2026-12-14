@@ -190,3 +190,42 @@ test('volunteer application can be submitted', async () => {
   assert.equal(body.ok, true);
   assert.ok(body.application.id);
 });
+
+test('admin can delete an event register', async () => {
+  const headers = { 'x-admin-password': ADMIN_PASSWORD };
+  const unauthorized = await api(`/api/admin/event-registers/${createdId}`, { method: 'DELETE' });
+  assert.equal(unauthorized.status, 401);
+  const ok = await api(`/api/admin/event-registers/${createdId}`, { method: 'DELETE', headers });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.ok, true);
+  const list = await api('/api/admin/event-registers', { headers });
+  assert.ok(!list.body.registrations.some((row) => row.id === createdId));
+});
+
+test('admin can delete a volunteer application', async () => {
+  const headers = { 'x-admin-password': ADMIN_PASSWORD };
+  const submitted = await api('/api/applications', jsonPost({
+    name: 'Delete Me Applicant',
+    number: '+20 100 111 2222',
+    age: 25,
+    email: 'delete.me@example.com',
+    experience: 'no',
+    experienceDetails: '',
+    more: 'I can help on weekends.',
+    city: 'Cairo',
+    availability: 'Weekends',
+    hearAbout: 'A friend',
+    skills: 'First aid',
+    contactPreference: 'email',
+    consent: 'yes'
+  }));
+  assert.equal(submitted.status, 201, JSON.stringify(submitted.body));
+  const id = submitted.body.application.id;
+  const unauthorized = await api(`/api/admin/applications/${id}`, { method: 'DELETE' });
+  assert.equal(unauthorized.status, 401);
+  const ok = await api(`/api/admin/applications/${id}`, { method: 'DELETE', headers });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.ok, true);
+  const list = await api('/api/admin/applications', { headers });
+  assert.ok(!list.body.applications.some((row) => row.id === id));
+});

@@ -56,6 +56,10 @@
 
   function read() {
     const value = (name) => String(field(name)?.value ?? '').trim();
+    const activities = Array.from(form?.querySelectorAll('input[name="activity"]:checked') || [])
+      .map((el) => String(el.value || '').trim()).filter(Boolean);
+    const attendMore = value('attendMore').slice(0, 1200);
+    const motivation = [activities.join(', '), attendMore].filter(Boolean).join(' — ').slice(0, 1200);
     return {
       eventId,
       eventTitle,
@@ -65,7 +69,9 @@
       city: value('city').slice(0, 120),
       phone: value('phone').slice(0, 24),
       availability: value('availability').slice(0, 80),
-      motivation: value('motivation').slice(0, 1200),
+      activities,
+      attendMore,
+      motivation,
       hobbies: value('hobbies').slice(0, 600),
       details: value('details').slice(0, 800),
       consent: field('consent')?.checked ? 'yes' : '',
@@ -83,14 +89,29 @@
       errors.age = 'Age should be between 10 and 100.';
     }
     if (data.phone && !/^[0-9+\-\s()]{7,24}$/.test(data.phone)) errors.phone = 'Please check the phone number.';
-    if (!data.motivation) errors.motivation = 'Tell us in a sentence why you would like to attend.';
-    else if (data.motivation.length < 12) errors.motivation = 'A little more detail helps us plan.';
+    if (!data.activities || !data.activities.length) errors.activities = 'Please choose at least one way you can help.';
+    if (!data.attendMore) errors.attendMore = 'Tell us a little more about what you can do in the choices you picked.';
+    else if (data.attendMore.length < 12) errors.attendMore = 'A little more detail helps us plan.';
     if (data.consent !== 'yes') errors.consent = 'Please confirm we may contact you.';
 
     const keys = Object.keys(errors);
-    keys.forEach((key) => setError(key, errors[key]));
+    keys.forEach((key) => {
+      if (key === 'activities') {
+        $('activities-field')?.classList.add('invalid');
+        form?.querySelectorAll('input[name="activity"]').forEach((box) => {
+          box.setAttribute('aria-invalid', 'true');
+          box.setAttribute('aria-describedby', 'err-activities');
+        });
+        const node = errorNode('activities');
+        if (node) node.textContent = errors.activities;
+      } else {
+        setError(key, errors[key]);
+      }
+    });
     if (keys.length) {
-      const first = field(keys[0]);
+      const first = keys[0] === 'activities'
+        ? form?.querySelector('input[name="activity"]')
+        : field(keys[0]);
       if (first) first.focus();
       return false;
     }
@@ -136,7 +157,9 @@
         const message = payload.error || 'We could not send your interest. Please try again.';
         if (status) status.textContent = message;
         if (payload.errors) {
-          Object.keys(payload.errors).forEach((key) => setError(key, payload.errors[key]));
+          Object.keys(payload.errors).forEach((key) => {
+            setError(key === 'motivation' ? 'attendMore' : key, payload.errors[key]);
+          });
         }
         return;
       }
@@ -169,6 +192,19 @@
       input.classList.remove('invalid');
       const node = errorNode(input.name);
       if (node) node.textContent = '';
+    });
+  });
+  form?.querySelectorAll('input[name="activity"]').forEach((box) => {
+    box.addEventListener('change', () => {
+      if (form.querySelector('input[name="activity"]:checked')) {
+        $('activities-field')?.classList.remove('invalid');
+        form.querySelectorAll('input[name="activity"]').forEach((el) => {
+          el.removeAttribute('aria-invalid');
+          el.removeAttribute('aria-describedby');
+        });
+        const node = errorNode('activities');
+        if (node) node.textContent = '';
+      }
     });
   });
 })();
